@@ -1,5 +1,6 @@
 from django.urls import include, path
 
 urlpatterns = [
-    path("accounts/", include("accounts.urls")),
+    path("", include("accounts.urls")),
+    path("catalogue/", include("catalogue.urls")),
 ]

@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('catalogue', '0003_delete_product'),
+        ('catalogue', '0001_initial'),
     ]
 
     operations = [
