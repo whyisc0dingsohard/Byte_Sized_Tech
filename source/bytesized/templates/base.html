@@ -6,9 +6,37 @@
     <title>{% block title %}Byte Sized Tech{% endblock %}</title>
 </head>
 <body>
-    <header style="background-color: #808080; color: white; padding: 1rem;">
-        <h1>Byte Sized Tech</h1>
+    <header style="background-color: #808080; color: white; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+        <a href="{% url 'accounts:home' %}" style="color: white; text-decoration: none;">Byte Sized Tech</a>
+        <nav>
+            {% if user.is_authenticated %}
+                <span>{{ user.username }}</span>
+                <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit">Log out</button>
+                </form>
+            {% else %}
+                <a href="{% url 'accounts:customer_login' %}" style="color: white;">Log in</a>
+                <a href="{% url 'accounts:customer_signup' %}" style="color: white; margin-left: 1rem;">Register</a>
+            {% endif %}
+        </nav>
     </header>
-    {% block content %}{% endblock %}
+    {% if messages %} 
+        <section>
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </section>
+    {% endif %}
+    <main style="display: flex; gap: 2rem;">
+        {% if user.is_authenticated %}
+            <aside>
+                <a href="{% url 'catalogue:home' %}">Catalogue</a>
+            </aside>
+        {% endif %}
+        <section style="flex: 1;">
+            {% block content %}{% endblock %}
+        </section>
+    </main>
 </body>
 </html>

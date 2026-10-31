@@ -43,6 +43,7 @@ INSTALLED_APPS = [
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
+LOGOUT_REDIRECT_URL = 'accounts:customer_login'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
