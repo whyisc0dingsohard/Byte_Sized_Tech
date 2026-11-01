@@ -16,8 +16,6 @@ def validate_category_spec(value):
 class Category(models.Model):
     name = models.CharField(max_length=50, unique=True)
     category_spec = models.JSONField(
-        default=dict,
-        blank=False,
         validators=[validate_category_spec],
     )
 
