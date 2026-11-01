@@ -38,9 +38,9 @@ class SellForm(forms.ModelForm):
             self.fields["pickup_address"].initial = profile.address_line
             self.fields["pickup_postal_code"].initial = profile.postal_code
 
-    def clean(self):
+    def clean(self): #not much required as most clean practice is in consignment model
         cleaned = super().clean() #put as standard practice
-        for field_name in ("brand", "model_name", "serial_number"):
+        for field_name in ("brand", "model_name", "serial_number"): #sets lowercase as standardisation
             if cleaned.get(field_name):
                 cleaned[field_name] = cleaned[field_name].lower()
 
