@@ -1,8 +1,10 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 
 
-class User(AbstractUser): #alr contains username, password, email, first_name, last_name
+class User(AbstractUser):
     email = models.EmailField(unique=True)
     role = models.CharField(
         max_length=8,
@@ -12,3 +14,63 @@ class User(AbstractUser): #alr contains username, password, email, first_name, l
         ],
         default="customer",
     )
+
+
+class CustomerProfile(models.Model):
+    singapore_mobile_validator = RegexValidator(
+        regex=r"^[89]\d{7}$",
+        message="Enter an 8-digit Singapore mobile number starting with 8 or 9.",
+    )
+    postal_code_validator = RegexValidator(
+        regex=r"^\d{6}$",
+        message="Enter a 6-digit postal code.",
+    )
+
+    PAYOUT_METHOD_CHOICES = [
+        ("paynow", "PayNow"),
+        ("paylah", "PayLah"),
+        ("cash", "Cash"),
+    ]
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="customer_profile",
+    )
+    phone_number = models.CharField(
+        max_length=8,
+        blank=True,
+        validators=[singapore_mobile_validator],
+    )
+    sms_reminders = models.BooleanField(default=False, blank=True)
+    payout_method = models.CharField(
+        max_length=6,
+        choices=PAYOUT_METHOD_CHOICES,
+        default="cash",
+    )
+    payout_number = models.CharField(
+        max_length=8,
+        blank=True,
+        validators=[singapore_mobile_validator],
+    )
+    address_line = models.CharField(max_length=255, blank=True)
+    postal_code = models.CharField(
+        max_length=6,
+        blank=True,
+        validators=[postal_code_validator],
+    )
+
+    def clean(self):
+        errors = {}
+        if self.payout_method in ("paynow", "paylah") and not self.payout_number:
+            errors["payout_number"] = (
+                "A payout number is required for PayNow or PayLah."
+            )
+        elif self.payout_number and self.payout_method == "cash":
+            errors["payout_method"] = (
+                "Reminder: select PayNow or PayLah when providing a payout number."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+    
