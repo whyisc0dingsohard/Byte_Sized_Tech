@@ -43,6 +43,7 @@ INSTALLED_APPS = [
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
+LOGIN_URL = 'accounts:customer_login'
 LOGOUT_REDIRECT_URL = 'accounts:customer_login'
 
 MIDDLEWARE = [

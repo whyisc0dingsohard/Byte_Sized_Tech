@@ -2,9 +2,11 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LogoutView
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
-from .forms import CustomerSignUpForm
+from .forms import CustomerProfileForm, CustomerSignUpForm
+from .models import CustomerProfile
 
 
 def customer_signup(request):
@@ -45,3 +47,23 @@ class CustomerLogoutView(LogoutView):
 
 def home(request):
     return render(request, "accounts/home.html")
+
+
+@login_required
+def customer_profile(request):
+    profile, _ = CustomerProfile.objects.get_or_create(user=request.user)
+
+    if request.method == "POST":
+        form = CustomerProfileForm(request.POST, instance=profile)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile updated successfully.")
+            return redirect("accounts:customer_profile")
+    else:
+        form = CustomerProfileForm(instance=profile)
+
+    return render(
+        request,
+        "accounts/customer_profile.html",
+        {"form": form},
+    )
