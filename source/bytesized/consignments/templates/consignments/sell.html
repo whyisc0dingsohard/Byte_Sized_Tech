@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Sell an item{% endblock %}
+
+{% block content %}
+    <h1>Sell an item</h1>
+
+    <form method="get">
+        <select name="category" onchange="this.form.submit()">
+            <option value="">Choose a category</option>
+            {% for c in categories %}
+                <option value="{{ c.pk }}" {% if category and c.pk == category.pk %}selected{% endif %}>
+                    {{ c.name }}
+                </option>
+            {% endfor %}
+        </select>
+    </form>
+
+    {% if form %}
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="category" value="{{ category.pk }}">
+            {{ form.as_p }}
+            <button type="submit">Next</button>
+        </form>
+    {% endif %}
+{% endblock %}
