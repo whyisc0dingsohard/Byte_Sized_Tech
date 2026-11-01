@@ -1,32 +1,58 @@
 from django import forms
 
-from .models import Consignment
+from .models import Consignment, PricingSetting
 
 
-class SpecsForm(forms.Form):
-    def __init__(self, category, *args, **kwargs):
+class SellForm(forms.ModelForm):
+    class Meta:
+        model = Consignment
+        fields = ("brand", "model_name", "serial_number", "handover_method", "handover_timeslot",
+                  "handover_day", "pickup_address", "pickup_postal_code")
+        widgets = { #controls how a field is drawn as HTML
+            "handover_day": forms.DateInput(attrs={"type": "date"}),
+            "pickup_address": forms.Textarea(attrs={"rows": 2}),
+        }
+
+    def __init__(self, category, seller, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name, kind in category.category_spec.items(): #ADDS FIELDS TO THE FORM BASED ON THE CATEGORY'S SPECIFICATIONS
-            label = name.replace("_", " ").capitalize() 
-            if kind == "int":
-                self.fields[name] = forms.IntegerField(label=label, min_value=0)
-            elif kind == "str":
-                self.fields[name] = forms.CharField(label=label, max_length=100)
-            else:
-                choices = [("", "---------")] + [(option, option) for option in kind]
-                self.fields[name] = forms.ChoiceField(
-                    label=label,
-                    choices=choices,
-                )
+        self.category = category
+        self.seller = seller
 
-
-class ConditionForm(forms.Form):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for name, options in Consignment.CONDITION_QUESTIONS.items():
+        for name, kind in category.category_spec.items():
             label = name.replace("_", " ").capitalize()
-            choices = [("", "---------")] + [(option, option) for option in options]
-            self.fields[name] = forms.ChoiceField(
-                label=label,
-                choices=choices,
-            )
+            if kind == "int":
+                self.fields[f"spec_{name}"] = forms.IntegerField(label=label, min_value=0)
+            elif kind == "str":
+                self.fields[f"spec_{name}"] = forms.CharField(label=label, max_length=100)
+            else:
+                choices = [("", "---------")] + [(o, o) for o in kind]
+                self.fields[f"spec_{name}"] = forms.ChoiceField(label=label, choices=choices)
+
+        for name, options in Consignment.CONDITION_QUESTIONS.items():
+            choices = [("", "---------")] + [(o, o) for o in options]
+            self.fields[f"cond_{name}"] = forms.ChoiceField(
+                label=name.replace("_", " ").capitalize(), choices=choices)
+
+        profile = getattr(seller, "customer_profile", None)
+        if profile: #autofills information for seller if filled in profile
+            self.fields["pickup_address"].initial = profile.address_line
+            self.fields["pickup_postal_code"].initial = profile.postal_code
+
+    def clean(self):
+        cleaned = super().clean() #put as standard practice
+        for field_name in ("brand", "model_name", "serial_number"):
+            if cleaned.get(field_name):
+                cleaned[field_name] = cleaned[field_name].lower()
+
+        self.instance.seller = self.seller
+        self.instance.category = self.category
+        self.instance.commission_rate = PricingSetting.get().commission_rate
+        self.instance.specs_answers = { #puts all field back into dictionary for saving into the model
+            name: cleaned.get(f"spec_{name}") for name in self.category.category_spec}
+        self.instance.condition_answers = {
+            name: cleaned.get(f"cond_{name}") for name in Consignment.CONDITION_QUESTIONS}
+        return cleaned  
+
+    def _post_clean(self):
+        if not self.errors:
+            super()._post_clean()

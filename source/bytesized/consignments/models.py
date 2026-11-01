@@ -1,7 +1,38 @@
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import (
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.utils import timezone
 from django.db import models
+
+
+class PricingSetting(models.Model): #a one row table that stores the pricing settings for the consignments
+    commission_rate = models.DecimalField(
+        max_digits=4,
+        decimal_places=3,
+        default=0.15,
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+    )
+    listing_days = models.PositiveIntegerField(default=45)
+    early_withdrawal_fee = models.DecimalField(
+        max_digits=4,
+        decimal_places=3,
+        default=0.15,
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+    )
+    storage_fee_per_week = models.PositiveIntegerField(default=5)
+    return_days = models.PositiveIntegerField(default=7)
+
+    def save(self, *args, **kwargs):
+        self.pk = 1   # only one row can ever exist
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get(cls):
+        setting, _ = cls.objects.get_or_create(pk=1)   # creates it with the defaults if missing
+        return setting
 
 
 class Consignment(models.Model):
@@ -41,18 +72,12 @@ class Consignment(models.Model):
 
     seller = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
     category = models.ForeignKey("catalogue.Category", on_delete=models.PROTECT)
-    brand = models.CharField(max_length=50)
+
+    brand = models.CharField(max_length=50) #first fill
     model_name = models.CharField(max_length=100)
     serial_number = models.CharField(max_length=100, blank=True)
     specs_answers = models.JSONField(default=dict)
     condition_answers = models.JSONField(default=dict)
-    suggested_price = models.DecimalField( ##from price estimator
-        max_digits=10, decimal_places=2, null=True, blank=True
-    )
-    agreed_price = models.DecimalField( #once agreed by seller
-        max_digits=10, decimal_places=2, null=True, blank=True
-    )
-    commission_rate = models.DecimalField(max_digits=4, decimal_places=3) #from price setting
     handover_method = models.CharField(
         max_length=8,
         choices=HANDOVER_METHOD_CHOICES,
@@ -68,7 +93,18 @@ class Consignment(models.Model):
         blank=True,
         validators=[RegexValidator(r"^\d{6}$", "Enter a 6-digit postal code.")],
     )
-    status = models.CharField(
+    commission_rate = models.DecimalField( #from price setting
+            max_digits=4, decimal_places=3,
+        )
+
+    suggested_price = models.DecimalField( ##second fill
+        max_digits=10, decimal_places=2, blank=True, null=True
+    )
+    agreed_price = models.DecimalField( #once agreed by seller
+        max_digits=10, decimal_places=2, blank=True, null=True
+    )
+
+    status = models.CharField( #autofill
         max_length=20,
         choices=STATUS_CHOICES,
         default="quoted",
