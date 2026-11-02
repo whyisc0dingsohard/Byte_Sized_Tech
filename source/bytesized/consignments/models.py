@@ -8,6 +8,36 @@ from django.utils import timezone
 from django.db import models
 
 
+def _inspection_photo_path(instance, filename, position):
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    suffix = f".{extension}" if extension else ""
+    return f"consignment/{instance.consignment.pk}_{position}{suffix}"
+
+
+def inspection_photo_front_path(instance, filename):
+    return _inspection_photo_path(instance, filename, "front")
+
+
+def inspection_photo_back_path(instance, filename):
+    return _inspection_photo_path(instance, filename, "back")
+
+
+def inspection_photo_left_path(instance, filename):
+    return _inspection_photo_path(instance, filename, "left")
+
+
+def inspection_photo_right_path(instance, filename):
+    return _inspection_photo_path(instance, filename, "right")
+
+
+def inspection_photo_top_path(instance, filename):
+    return _inspection_photo_path(instance, filename, "top")
+
+
+def inspection_photo_bottom_path(instance, filename):
+    return _inspection_photo_path(instance, filename, "bottom")
+
+
 class PricingSetting(models.Model): #a one row table that stores the pricing settings for the consignments
     commission_rate = models.DecimalField(
         max_digits=4,
@@ -146,3 +176,45 @@ class Consignment(models.Model):
 
         if errors:
             raise ValidationError(errors)
+
+
+class Inspection(models.Model):
+    GRADE_CHOICES = [
+        ("A", "A"),
+        ("B", "B"),
+        ("C", "C"),
+        ("Fail", "Fail"),
+    ]
+
+    consignment = models.OneToOneField(
+        Consignment,
+        on_delete=models.CASCADE,
+        related_name="inspection",
+    )
+    brand = models.CharField(max_length=50)
+    model_name = models.CharField(max_length=100)
+    serial_number = models.CharField(max_length=100) 
+    specs_answers = models.JSONField(default=dict)
+    condition_answers = models.JSONField(default=dict)
+    revised_price = models.DecimalField(max_digits=10, decimal_places=2) #by calculated given grade
+    grade = models.CharField(max_length=4, choices=GRADE_CHOICES)
+    notes = models.TextField(blank=True)
+    inspected_at = models.DateTimeField(auto_now_add=True)
+    photo_front = models.ImageField(
+        upload_to=inspection_photo_front_path,
+    )
+    photo_back = models.ImageField(
+        upload_to=inspection_photo_back_path,
+    )
+    photo_left = models.ImageField(
+        upload_to=inspection_photo_left_path,
+    )
+    photo_right = models.ImageField(
+        upload_to=inspection_photo_right_path,
+    )
+    photo_top = models.ImageField(
+        upload_to=inspection_photo_top_path,
+    )
+    photo_bottom = models.ImageField(
+        upload_to=inspection_photo_bottom_path,
+    )
