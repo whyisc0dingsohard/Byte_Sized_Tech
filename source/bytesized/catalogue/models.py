@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
-def validate_category_spec(value):
+def validate_category_spec(value): #should never occur
     if not isinstance(value, dict):
         raise ValidationError("Category specifications must be a dictionary.")
     if not value:
@@ -21,3 +21,24 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Product(models.Model):
+    consignment = models.OneToOneField(
+        "consignments.Consignment",
+        on_delete=models.PROTECT,
+        related_name="product",
+    )
+    listed_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-listed_at"]
+
+    def __str__(self):
+        return f"{self.consignment.brand} {self.consignment.model_name}"
+
+    @property
+    def price(self):
+        return self.consignment.agreed_price
+    
