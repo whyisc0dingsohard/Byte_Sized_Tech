@@ -6,5 +6,5 @@ from . import views
 app_name = "catalogue"
 
 urlpatterns = [
-    path("", views.home, name="home"),
+    path("", views.product_list, name="home"),
 ]
