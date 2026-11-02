@@ -125,3 +125,29 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
             setattr(self.instance, field_name, cleaned.get(field_name))
 
         return cleaned
+
+
+class QuoteForm(forms.ModelForm):
+    class Meta:
+        model = Consignment
+        fields = ("agreed_price",) #one step left
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        suggested_price = self.instance.suggested_price
+        if suggested_price is None:
+            raise ValueError("A suggested price is required before creating a quote.")
+
+        self.fields["agreed_price"].initial = suggested_price
+        self.fields["agreed_price"].widget.attrs.update(
+            {"min": "0.01", "max": str(suggested_price), "step": "0.01"}
+        )
+
+    def clean_agreed_price(self):
+        agreed_price = self.cleaned_data["agreed_price"]
+        suggested_price = self.instance.suggested_price
+        if agreed_price <= 0 or agreed_price > suggested_price:
+            raise forms.ValidationError(
+                "Price must be above 0 and not more than the suggested price."
+            )
+        return agreed_price
