@@ -1,9 +1,7 @@
 """
-ml/predictor.py - the ONLY file the rest of the app calls for price prediction.
-
 STUB: for now the price comes from the seller's condition answers alone, using
 simple multipliers. When the real ML model exists, replace the body of
-predict_price() (keep the signature) and nothing else in the app has to change.
+predict_price().
 """
 
 from decimal import Decimal
@@ -34,14 +32,12 @@ CONDITION_MULTIPLIERS = {
 
 
 def predict_price(consignment):
-    """Return the predicted price (SGD, Decimal) for a consignment.
-
-    Reads consignment.condition_answers, a dict like
-    {"powers_on": "yes", "cosmetic_condition": "used", "repairs": "none", "warranty_left": "none"}.
-    An answer that is missing or unknown leaves the price unchanged for that question.
-    """
-    answers = consignment.condition_answers or {}
+    """Return the predicted price (SGD, Decimal) for a consignment."""
+    if not consignment: #should not happen
+        raise ValueError("consignment is required")
+    
+    answers = consignment.condition_answers
     price = BASE_PRICE
     for question, multipliers in CONDITION_MULTIPLIERS.items():
         price *= multipliers.get(answers.get(question), Decimal("1.00"))
-    return price.quantize(Decimal("0.01"))
+    return price.quantize(Decimal("0.01")) #returns a Decimal rounded to 2 decimal places
