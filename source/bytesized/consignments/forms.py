@@ -1,13 +1,20 @@
 from django import forms
 
-from .models import Consignment, PricingSetting
+from .models import Consignment, Inspection, PricingSetting
 
 
 class SellForm(forms.ModelForm):
     class Meta:
         model = Consignment
-        fields = ("brand", "model_name", "serial_number", "handover_method", "handover_timeslot",
-                  "handover_day", "pickup_address", "pickup_postal_code")
+        fields = (
+            "brand", 
+            "model_name", 
+            "serial_number", 
+            "handover_method", 
+            "handover_timeslot",
+            "handover_day", 
+            "pickup_address", 
+            "pickup_postal_code")
         widgets = { #controls how a field is drawn as HTML
             "handover_day": forms.DateInput(attrs={"type": "date"}),
             "pickup_address": forms.Textarea(attrs={"rows": 2}),
@@ -56,3 +63,65 @@ class SellForm(forms.ModelForm):
     def _post_clean(self):
         if not self.errors:
             super()._post_clean()
+
+
+class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
+    class Meta:
+        model = Inspection
+        fields = (
+            "brand",
+            "model_name",
+            "serial_number",
+            "specs_answers",
+            "condition_answers",
+            "revised_price",
+            "grade",
+            "notes",
+            "photo_front",
+            "photo_back",
+            "photo_left",
+            "photo_right",
+            "photo_top",
+            "photo_bottom",
+        )
+        widgets = {
+            "notes": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, consignment, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.consignment = consignment
+
+        for field_name in (
+            "brand",
+            "model_name",
+            "serial_number",
+            "specs_answers",
+            "condition_answers",
+        ):
+            value = getattr(consignment, field_name)
+            if value:
+                self.fields[field_name].initial = value #auto fills initially, inspector will edit these if needed
+
+        if consignment.suggested_price is not None:
+            self.fields["revised_price"].initial = consignment.suggested_price #auto fills initially, inspector will edit these if needed
+
+    def clean(self):
+        cleaned = super().clean()
+
+        for field_name in ("brand", "model_name", "serial_number"):
+            value = cleaned.get(field_name)
+            if value:
+                cleaned[field_name] = value.lower() #standardise lowercase
+
+        self.instance.consignment = self.consignment
+        for field_name in (
+            "brand",
+            "model_name",
+            "serial_number",
+            "specs_answers",
+            "condition_answers",
+        ):
+            setattr(self.instance, field_name, cleaned.get(field_name))
+
+        return cleaned
