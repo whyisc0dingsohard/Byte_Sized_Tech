@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.core.validators import (
     MaxValueValidator,
@@ -5,7 +7,7 @@ from django.core.validators import (
     RegexValidator,
 )
 from django.utils import timezone
-from django.db import models
+from django.db import models, transaction
 
 
 def _inspection_photo_path(instance, filename, position):
@@ -176,6 +178,19 @@ class Consignment(models.Model):
 
         if errors:
             raise ValidationError(errors)
+
+    def list_for_sale(self):
+        from catalogue.models import Product       # imported here to avoid a circular import
+        with transaction.atomic(): #changes all or nothing (either all changes are applied, or none are)
+            now = timezone.now()
+            Product.objects.get_or_create(
+                consignment=self,
+                defaults={
+                    "expires_at": now + timedelta(days=PricingSetting.get().listing_days),
+                },
+            )
+            self.status = "listed"
+            self.save(update_fields=["status"])
 
 
 class Inspection(models.Model):
