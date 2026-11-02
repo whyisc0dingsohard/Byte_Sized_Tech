@@ -1,4 +1,23 @@
 {% extends "base.html" %}
 
+{% block title %}Catalogue{% endblock %}
+
 {% block content %}
+    <h1>Catalogue</h1>
+
+    {% if products %}
+        <section>
+            {% for product in products %}
+                <article>
+                    <h2>{{ product.consignment.brand }} {{ product.consignment.model_name }}</h2>
+                    <p>Category: {{ product.consignment.category }}</p>
+                    <p>Price: ${{ product.price|floatformat:2 }}</p>
+                    <p>Listed: {{ product.listed_at }}</p>
+                    <p>Available until: {{ product.expires_at }}</p>
+                </article>
+            {% endfor %}
+        </section>
+    {% else %}
+        <p>No products are currently available.</p>
+    {% endif %}
 {% endblock %}
