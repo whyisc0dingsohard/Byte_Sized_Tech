@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -59,7 +60,7 @@ def quote(request, pk):
         pk=pk,
         seller=request.user, #must be seller of this consignment to view quote
     )
-    if consignment.suggested_price is None: #older consignment saved before pricing existed
+    if consignment.suggested_price is None: 
         consignment.suggested_price = predict_price(consignment)
         consignment.save(update_fields=["suggested_price"])
 
@@ -91,6 +92,52 @@ def quote(request, pk):
             "commission_percentage": consignment.commission_rate * 100,
         },
     )
+
+
+@login_required
+def my_product(request):
+    consignments = (
+        request.user.consignments
+        .select_related("category", "inspection")
+        .order_by("-id")
+    )
+
+    if request.method == "POST":
+        consignment_pk = request.POST.get("consignment")
+        try:
+            consignment_pk = int(consignment_pk)
+        except (TypeError, ValueError):
+            messages.error(request, "Invalid consignment.")
+            return redirect("consignments:my_product")
+
+        consignment = consignments.filter(pk=consignment_pk).first()
+        if consignment is None:
+            messages.error(request, "Consignment not found.")
+            return redirect("consignments:my_product")
+
+        action = request.POST.get("action")
+        try:
+            if action == "agree":
+                consignment.accept_revised_price()
+                messages.success(request, "Revised price accepted.")
+            elif action == "retrieve":
+                consignment.decline_revised_price()
+                messages.success(request, "Product marked for return to owner.")
+            else:
+                messages.error(request, "Invalid product action.")
+        except ValidationError as error:
+            messages.error(request, str(error))
+        return redirect("consignments:my_product")
+
+    return render(
+        request,
+        "consignments/my_product.html",
+        {
+            "listed_consignments": consignments.filter(status="listed"),
+            "consignments": consignments.exclude(status="listed"),
+        },
+    )
+
 
 @staff_required
 def inspect(request, pk):
