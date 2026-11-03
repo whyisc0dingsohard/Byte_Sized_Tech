@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Inspect consignment {{ consignment.pk }}{% endblock %}
+
+{% block content %}
+    <h1>Inspect consignment {{ consignment.pk }}</h1>
+
+    <h2>What the seller told us</h2>
+    <p>Seller: {{ consignment.seller.username }}</p>
+    <p>Item: {{ consignment.brand }} {{ consignment.model_name }} ({{ consignment.category }})</p>
+    <p>Serial number: {{ consignment.serial_number }}</p>
+    <p>Suggested price: ${{ consignment.suggested_price }}</p>
+    <p>Agreed price: ${{ consignment.agreed_price }}</p>
+
+    <h2>Inspection</h2>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Save inspection</button>
+    </form>
+{% endblock %}
