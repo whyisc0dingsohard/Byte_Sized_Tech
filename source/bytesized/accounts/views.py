@@ -7,6 +7,8 @@ from django.shortcuts import redirect, render
 
 from .forms import CustomerProfileForm, CustomerSignUpForm
 from .models import CustomerProfile
+from consignments.models import Consignment
+from .decorators import staff_required
 
 
 def customer_signup(request):
@@ -45,7 +47,7 @@ def staff_login(request):
             if user.role == "staff":
                 login(request, user)
                 messages.success(request, "Logged in successfully.")
-                return redirect("accounts:home")
+                return redirect("accounts:staff_home")
             form.add_error(None, "Only staff can log in here")
     else:
         form = AuthenticationForm()
@@ -82,3 +84,11 @@ def customer_profile(request):
         "accounts/customer_profile.html",
         {"form": form},
     )
+
+@staff_required
+def staff_home(request):
+    to_inspect = Consignment.objects.filter(
+        status__in = ["agreed", "received"]
+    ).order_by("handover_day")
+
+    return render(request, "accounts/staff_home.html", {"to_inspect": to_inspect})
