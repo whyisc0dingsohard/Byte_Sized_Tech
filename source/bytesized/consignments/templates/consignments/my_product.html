@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}My products{% endblock %}
+
+{% block content %}
+    <h1>My products</h1>
+
+    <h2>Listed products</h2>
+    {% if listed_consignments %}
+        <ul>
+            {% for consignment in listed_consignments %}
+                <li>
+                    <h2>{{ consignment.brand }} {{ consignment.model_name }}</h2>
+                    <p>Status: {{ consignment.get_status_display }}</p>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>You have yet to sell any products</p>
+    {% endif %}
+
+    <h2>Your consignments</h2>
+    {% if consignments %}
+        <ul>
+            {% for consignment in consignments %}
+                <li>
+                    <h2>{{ consignment.brand }} {{ consignment.model_name }}</h2>
+                    <p>Status: {{ consignment.get_status_display }}</p>
+
+                    {% if consignment.status == "revised_price" %}
+                        <p>
+                            Agreed ${{ consignment.agreed_price|floatformat:2 }}
+                            &rarr;
+                            Revised ${{ consignment.inspection.revised_price|floatformat:2 }}
+                        </p>
+                        <form method="post" style="display: inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="consignment" value="{{ consignment.pk }}">
+                            <input type="hidden" name="action" value="agree">
+                            <button type="submit">Agree</button>
+                        </form>
+                        <form method="post" style="display: inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="consignment" value="{{ consignment.pk }}">
+                            <input type="hidden" name="action" value="retrieve">
+                            <button type="submit">Retrieve product</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>You have no products.</p>
+    {% endif %}
+
+    <form method="get" action="{% url 'consignments:sell' %}" style="text-align: center; margin-top: 2rem;">
+        <button type="submit">Sell product</button>
+    </form>
+{% endblock %}

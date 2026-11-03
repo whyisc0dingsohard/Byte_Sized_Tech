@@ -102,7 +102,11 @@ class Consignment(models.Model):
         ("returned", "Returned"),
     ]
 
-    seller = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+    seller = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        related_name="consignments",
+    )
     category = models.ForeignKey("catalogue.Category", on_delete=models.PROTECT)
 
     brand = models.CharField(max_length=50) #first fill
@@ -190,6 +194,23 @@ class Consignment(models.Model):
                 },
             )
             self.status = "listed"
+            self.save(update_fields=["status"])
+
+    def accept_revised_price(self):
+        if self.status != "revised_price":
+            raise ValidationError("item is not on status revised_price")
+
+        with transaction.atomic(): #changes all or nothing 
+            self.agreed_price = self.inspection.revised_price
+            self.save(update_fields=["agreed_price"])
+            self.list_for_sale()
+
+    def decline_revised_price(self):
+        if self.status != "revised_price":
+            raise ValidationError("item is not on status revised_price")
+
+        with transaction.atomic(): #changes all or nothing 
+            self.status = "return_to_owner"
             self.save(update_fields=["status"])
 
 
