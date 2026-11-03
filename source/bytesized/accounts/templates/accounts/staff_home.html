@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Staff home{% endblock %}
+
+{% block content %}
+    <h1>Staff home</h1>
+    <h2>Waiting for inspection</h2>
+
+    {% if to_inspect %}
+        <table border="1" cellpadding="6">
+            <tr>
+                <th>ID</th>
+                <th>Item</th>
+                <th>Seller</th>
+                <th>Handover day</th>
+                <th>Agreed price</th>
+                <th></th>
+            </tr>
+            {% for consignment in to_inspect %}
+                <tr>
+                    <td>{{ consignment.pk }}</td>
+                    <td>{{ consignment.brand }} {{ consignment.model_name }}</td>
+                    <td>{{ consignment.seller.username}}</td>
+                    <td>{{ consignment.handover_day }}</td>
+                    <td>${{ consignment.agreed_price }}</td>
+                    <td><a href="{% url 'consignments:inspect' consignment.pk %}">Inspect</a></td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>Nothing to inspect.</p>
+    {% endif %}
+{% endblock %}
