@@ -1,10 +1,13 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
+from accounts.decorators import staff_required
 from catalogue.models import Category
 from ml.predictor import predict_price
 
-from .forms import QuoteForm, SellForm
+from .forms import InspectionForm, QuoteForm, SellForm
 from .models import Consignment
 
 @login_required
@@ -88,3 +91,28 @@ def quote(request, pk):
             "commission_percentage": consignment.commission_rate * 100,
         },
     )
+
+@staff_required
+def inspect(request, pk):
+    consignment = get_object_or_404(
+        Consignment,
+        pk=pk,
+        status__in=["agreed", "received"],
+    )
+
+    if request.method == "POST":
+        form = InspectionForm(consignment, request.POST, request.FILES)
+        if form.is_valid():
+            with transaction.atomic():
+                inspection = form.save()
+                if inspection.revised_price < consignment.agreed_price:
+                    consignment.status = "revised_price"
+                    consignment.save(update_fields=["status"])
+                else:
+                    consignment.list_for_sale()
+            messages.success(request, "Inspection saved.")
+            return redirect("accounts:staff_home")
+    else:
+        form = InspectionForm(consignment)
+
+    return render(request, "consignments/inspect.html", {"consignment": consignment, "form": form})
