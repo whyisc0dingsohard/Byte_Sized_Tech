@@ -7,6 +7,35 @@ Safe to run more than once: users are matched by username and consignments by th
 
 Photos are placeholder images generated here with Pillow and saved into media/
 (media/ is not committed to git, so every fresh clone regenerates them).
+
+What this demo covers (current capabilities):
+  * customers who can log in, sell, agree a quote and use My Products
+  * a staff login (role="staff") that opens the staff home and inspect pages
+  * 9 listed products on the catalogue (one expires soon), with six photos each
+  * a revised-price notice waiting for jason, plus one accepted and one declined
+    through the real accept_revised_price / decline_revised_price methods
+  * carts already filled for aisha and jason, including a sold product in aisha's
+    cart so the "no longer available" check at checkout can be tried
+  * four orders, one for each order status (paid, packed, delivering, delivered),
+    made by buyers with delivery and pickup, behind the sold and paid products;
+    each buyer sees theirs on the My Orders page
+
+WHAT IS STILL MISSING (not built yet, so not demoed):
+  * staff pages that move an order along (packed -> delivering -> delivered) and set
+    its delivery date; the seeded order statuses are set directly
+  * Payout to the seller (what the "paid" consignment status should mean)
+  * User.staff_role (manager, inspector, delivery, support): staff are only
+    identified by role == "staff"
+  * a "receive" step: nothing in the app moves agreed -> received yet, the seed
+    sets it directly
+  * Consignment.apply_inspection(): the inspect view still does this inline
+  * product detail page, search, filters and sort on the catalogue
+  * recommendations (ml/recommender.py), BrowsingEvent, and the real price model
+    (predict_price is a stub that only uses the condition answers)
+  * staff pages for packing, shipping, delivery and support
+  * automatic return_to_owner for listings that expire
+  * PricingSetting fields from the plan: revised_price_threshold, decision_days,
+    cart_hold_minutes, cart_max_items
 """
 
 from datetime import timedelta
@@ -21,12 +50,23 @@ from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from accounts.models import CustomerProfile, User
-from catalogue.models import Category, Product
+from catalogue.models import Cart, Category, Order, Product
 from consignments.models import Consignment, Inspection, PricingSetting
 
 # ---------------------------------------------------------------- customers
-# STAFF ACCOUNT NOT CREATED YET: User.staff_role has not been built, so there is no
-# staff user in this file. Add one here (role="staff") once staff_role exists.
+# Staff are identified by role == "staff" only (User.staff_role does not exist yet).
+# Log in at /staff/login/ (the staff login page).
+STAFF = [
+    {"username": "staff1", "email": "staff1@example.com", "password": "qwertyuiop1!",
+     "first_name": "Demo Staff"},
+]
+
+# Carts that are filled in for the demo (serials of the items in each cart).
+# demo-015 is already sold, so it is "no longer available": try checking it out.
+CARTS = {
+    "aisha": ["demo-002", "demo-005", "demo-015"],
+    "jason": ["demo-001", "demo-004"],
+}
 
 DEMO_PASSWORD = "qwertyuiop1!"   # jason and janson
 FAKE_PASSWORD = "demopass123"    # the made-up customers
@@ -189,6 +229,7 @@ ITEMS = [
      "specs": {"chipset_maker": "Nvidia", "model": "GeForce GTX 1070", "vram_gb": 8,
                "memory_type": "GDDR5", "tdp_w": 150},
      "cond": FAIR, "handover": "drop_off", "slot": "14:00-16:00", "status": "return_to_owner",
+     "via": "decline",
      "suggested": "160.00", "agreed": "150.00",
      "inspection": {"grade": "C", "revised": "100.00",
                     "cond_changes": {"repairs": "multiple"},
@@ -209,14 +250,57 @@ ITEMS = [
                "threads": 16, "base_clock_mhz": 3800},
      "cond": GOOD, "handover": "drop_off", "slot": "12:00-14:00", "status": "sold",
      "suggested": "260.00", "agreed": "250.00",
-     "inspection": {"grade": "A", "notes": "Excellent condition."}},
+     "inspection": {"grade": "A", "notes": "Excellent condition."},
+     "order": {"buyer": "jason", "method": "delivery", "status": "packed",
+               "address": "Block 100 Demo Avenue 1 #01-01", "postal": "123456",
+               "placed_days_ago": 2, "delivery_in_days": 1}},
     {"serial": "demo-016", "seller": "priya", "category": "Storage",
      "brand": "crucial", "model": "mx500 1tb",
      "specs": {"capacity_gb": 1000, "drive_type": "SSD", "interface": "SATA",
                "form_factor": "2.5-inch", "power_on_hours": 6000},
      "cond": GOOD, "handover": "drop_off", "slot": "16:00-18:00", "status": "paid",
      "suggested": "70.00", "agreed": "65.00",
-     "inspection": {"grade": "A", "notes": "SMART health 98 percent."}},
+     "inspection": {"grade": "A", "notes": "SMART health 98 percent."},
+     # the buyer collected it, so the order is delivered and the seller has been paid out
+     "order": {"buyer": "aisha", "method": "pickup", "status": "delivered",
+               "address": "", "postal": "", "placed_days_ago": 6, "delivery_in_days": -4}},
+
+    # accepted revised price: inspected lower, the seller accepted, so it is listed at the
+    # revised price (agreed 120.00 becomes 95.00)
+    {"serial": "demo-017", "seller": "wei_ming", "category": "CPU",
+     "brand": "intel", "model": "core i3-12100f",
+     "specs": {"model": "Core i3-12100F", "socket": "LGA1700", "cores": 4,
+               "threads": 8, "base_clock_mhz": 3300},
+     "cond": FAIR, "handover": "drop_off", "slot": "10:00-12:00", "status": "listed",
+     "via": "accept",
+     "suggested": "125.00", "agreed": "120.00",
+     "inspection": {"grade": "B", "revised": "95.00",
+                    "cond_changes": {"cosmetic_condition": "used"},
+                    "notes": "Scratches on the heat spreader, revised price accepted."}},
+
+    # two more sold products so every order status is shown: a just-paid order and one
+    # that is out for delivery
+    {"serial": "demo-018", "seller": "priya", "category": "GPU",
+     "brand": "sapphire", "model": "pulse rx 580 8gb",
+     "specs": {"chipset_maker": "AMD", "model": "Radeon RX 580", "vram_gb": 8,
+               "memory_type": "GDDR5", "tdp_w": 185},
+     "cond": FAIR, "handover": "drop_off", "slot": "14:00-16:00", "status": "sold",
+     "suggested": "110.00", "agreed": "100.00",
+     "inspection": {"grade": "B", "notes": "Runs warm under load, fans work."},
+     "order": {"buyer": "wei_ming", "method": "delivery", "status": "paid",
+               "address": "45 Example Lane #10-05", "postal": "456789",
+               "placed_days_ago": 0, "delivery_in_days": None}},
+    {"serial": "demo-019", "seller": "aisha", "category": "RAM",
+     "brand": "teamgroup", "model": "t-force vulcan 32gb",
+     "specs": {"capacity_gb": 32, "modules": 2, "generation": "DDR4",
+               "speed_mts": 3600, "form_factor": "DIMM"},
+     "cond": GOOD, "handover": "pick_up", "slot": "10:00-12:00", "status": "sold",
+     "pickup": ("12 Sample Road #03-14", "345678"),
+     "suggested": "95.00", "agreed": "90.00",
+     "inspection": {"grade": "A", "notes": "Both modules pass a full memory test."},
+     "order": {"buyer": "priya", "method": "delivery", "status": "delivering",
+               "address": "7 Placeholder Walk #07-21", "postal": "567890",
+               "placed_days_ago": 3, "delivery_in_days": 0}},
 ]
 
 # ------------------------------------------------------------------- photos
@@ -251,15 +335,27 @@ class Command(BaseCommand):
         call_command("seed_core")  # categories first
 
         users = self.seed_customers()
+        self.seed_staff()
         commission = Decimal(str(PricingSetting.get().commission_rate))
 
         for index, item in enumerate(ITEMS):
             self.seed_item(index, item, users, commission)
 
+        self.seed_carts(users)
+
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
         for status, label in Consignment.STATUS_CHOICES:
             count = Consignment.objects.filter(serial_number__startswith="demo-", status=status).count()
             self.stdout.write(f"  {label}: {count}")
+
+        for status, label in Order.STATUS_CHOICES:
+            self.stdout.write(f"  Orders {label}: {Order.objects.filter(status=status).count()}")
+
+        self.stdout.write("Logins (username / password):")
+        for data in STAFF:
+            self.stdout.write(f"  staff: {data['username']} / {data['password']}")
+        for data in CUSTOMERS:
+            self.stdout.write(f"  customer: {data['username']} / {data['password']}")
 
     # ---- customers -----------------------------------------------------
     def seed_customers(self):
@@ -281,6 +377,26 @@ class Command(BaseCommand):
                 profile.save()
             users[data["username"]] = user
         return users
+
+    # ---- staff ---------------------------------------------------------
+    def seed_staff(self):
+        for data in STAFF:
+            if User.objects.filter(username=data["username"]).exists():
+                self.stdout.write(f"exists staff: {data['username']}")
+                continue
+            User.objects.create_user(
+                username=data["username"], email=data["email"], password=data["password"],
+                first_name=data["first_name"], role="staff",
+            )
+            self.stdout.write(f"created staff: {data['username']}")
+
+    # ---- carts ---------------------------------------------------------
+    def seed_carts(self, users):
+        for username, serials in CARTS.items():
+            products = Product.objects.filter(consignment__serial_number__in=serials)
+            cart, _ = Cart.objects.get_or_create(user=users[username])
+            cart.products.add(*products)  # adding twice does nothing, so this is safe to re-run
+            self.stdout.write(f"cart ready: {username} ({cart.products.count()} items)")
 
     # ---- consignments --------------------------------------------------
     def seed_item(self, index, item, users, commission):
@@ -321,20 +437,48 @@ class Command(BaseCommand):
             if item.get("inspection"):
                 self.make_inspection(index, consignment, item["inspection"])
 
-            if final_status in ("listed", "sold", "paid"):
+            via = item.get("via")  # "accept" or "decline": the seller's answer to a revised price
+            if via:
+                # apply_inspection does not exist yet, so move to revised_price directly,
+                # then let the real methods do the seller's answer.
+                consignment.status = "revised_price"
+                consignment.save(update_fields=["status"])
+                if via == "accept":
+                    consignment.accept_revised_price()   # agreed price becomes the revised price, then listed
+                else:
+                    consignment.decline_revised_price()  # return_to_owner
+            elif final_status in ("listed", "sold", "paid"):
                 consignment.list_for_sale()  # creates the Product and sets status to listed
                 if "expires_in_days" in item:
                     Product.objects.filter(consignment=consignment).update(
                         expires_at=timezone.now() + timedelta(days=item["expires_in_days"])
                     )
 
-            # TODO: once apply_inspection / accept_revised_price / decline_revised_price
-            # exist, drive these stages through them instead of setting status directly.
+            # The other stages (received, revised_price, sold, paid ...) are set directly
+            # because the methods that should drive them do not exist yet (see MISSING above).
             if consignment.status != final_status:
                 consignment.status = final_status
                 consignment.save(update_fields=["status"])
 
+            if item.get("order"):
+                self.make_order(consignment, users[item["order"]["buyer"]], item["order"])
+
         self.stdout.write(f"created consignment: {item['serial']} ({final_status})")
+
+    def make_order(self, consignment, buyer, spec):
+        """One Order row per product, like checkout_pay creates."""
+        now = timezone.now()
+        delivery_in = spec["delivery_in_days"]
+        delivered = spec["status"] == "delivered"
+        Order.objects.create(
+            buyer=buyer, product=consignment.product,
+            order_at=now - timedelta(days=spec["placed_days_ago"]),
+            delivery_method=spec["method"],
+            delivery_address=spec["address"], delivery_postal_code=spec["postal"],
+            status=spec["status"],
+            to_delivery_date_time=None if delivery_in is None else now + timedelta(days=delivery_in),
+            completed_date_time=(now - timedelta(days=2)) if delivered else None,
+        )
 
     def make_inspection(self, index, consignment, spec):
         revised = Decimal(spec["revised"]) if spec.get("revised") else consignment.agreed_price
