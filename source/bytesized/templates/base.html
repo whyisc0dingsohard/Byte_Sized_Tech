@@ -34,6 +34,7 @@
             <a href="{% url 'catalogue:home' %}">Catalogue</a>
             {% if user.is_authenticated %}
                 <a href="{% url 'consignments:my_product' %}">My products</a>
+                <a href="{% url 'catalogue:cart' %}">Cart</a>
             {% endif %}
         </aside>
         <section style="flex: 1;">

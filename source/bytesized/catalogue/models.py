@@ -41,4 +41,25 @@ class Product(models.Model):
     @property
     def price(self):
         return self.consignment.agreed_price
-    
+
+
+class Cart(models.Model):
+    user = models.OneToOneField(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="cart",
+    )
+    products = models.ManyToManyField(
+        Product,
+        blank=True,
+        related_name="carts",
+    )
+
+    def add_product(self, product):
+        self.products.add(product)
+
+    def remove_product(self, product):
+        self.products.remove(product)
+
+    def clear(self):
+        self.products.clear()
