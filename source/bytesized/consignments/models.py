@@ -213,6 +213,10 @@ class Consignment(models.Model):
             self.status = "return_to_owner"
             self.save(update_fields=["status"])
 
+    def product_paid(self):
+        self.status = "sold"
+        self.save(update_fields=["status"])
+
 
 class Inspection(models.Model):
     GRADE_CHOICES = [
