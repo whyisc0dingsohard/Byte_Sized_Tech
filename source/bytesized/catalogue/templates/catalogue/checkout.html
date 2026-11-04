@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout{% endblock %}
+
+{% block content %}
+    <h1>Checkout</h1>
+
+    {% for product in products %}
+        <article>
+            <h2>{{ product }}</h2>
+            <p>Price: ${{ product.price|floatformat:2 }}</p>
+        </article>
+    {% endfor %}
+
+    <p>Total: ${{ total|floatformat:2 }}</p>
+
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Simulated paid</button>
+    </form>
+
+    <script>
+        const deliveryMethod = document.getElementById("id_delivery_method");
+        const deliveryAddress = document.getElementById("id_delivery_address");
+        const deliveryPostalCode = document.getElementById("id_delivery_postal_code");
+
+        const updateDeliveryFields = () => {
+            if (deliveryMethod.value === "pickup" || deliveryMethod.value === "") {
+                deliveryAddress.value = "";
+                deliveryPostalCode.value = "";
+            } else {
+                deliveryAddress.value = "{{ customer_address|escapejs }}";
+                deliveryPostalCode.value = "{{ customer_postal_code|escapejs }}";
+            }
+        };
+        deliveryMethod.addEventListener("change", updateDeliveryFields);
+    </script>
+{% endblock %}
