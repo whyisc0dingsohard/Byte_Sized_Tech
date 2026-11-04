@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Cart{% endblock %}
+
+{% block content %}
+    <h1>Cart</h1>
+
+    {% for product in cart.products.all %}
+        <article>
+            <h2>{{ product.consignment.brand }} {{ product.consignment.model_name }}</h2>
+            <p>Price: ${{ product.price|floatformat:2 }}</p>
+        </article>
+    {% empty %}
+        <p>Your cart is empty.</p>
+    {% endfor %}
+{% endblock %}
