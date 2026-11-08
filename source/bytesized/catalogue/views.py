@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -24,9 +25,7 @@ def product_list(request):
 @login_required
 def cart(request):
     user_cart, _ = Cart.objects.get_or_create(user=request.user)
-    user_cart = Cart.objects.prefetch_related("products__consignment").get(
-        pk=user_cart.pk,
-    )
+    prefetch_related_objects([user_cart], "products__consignment")
     total = sum(product.price for product in user_cart.products.all())
     return render(
         request,
@@ -55,12 +54,12 @@ def add_to_cart(request, pk):
     elif product.consignment.seller == request.user:
         messages.error(request, "You cannot buy your own product.")
     else:
-        cart, _ = Cart.objects.get_or_create(user=request.user)
-        if cart.products.filter(pk=product.pk).exists():
-            messages.info(request, "Item already added to cart.")
+        user_cart, _ = Cart.objects.get_or_create(user=request.user)
+        if user_cart.products.filter(pk=product.pk).exists():
+            messages.info(request, "Item is already in your cart.")
         else:
-            cart.add_product(product)
-            messages.success(request, "Added to cart.")
+            user_cart.add_product(product)
+            messages.success(request, "Item added to your cart.")
 
     # stay on the page the user came from
     back = request.META.get("HTTP_REFERER", "")
@@ -72,14 +71,14 @@ def add_to_cart(request, pk):
 @login_required
 @require_POST
 def remove_from_cart(request, pk):
-    cart, _ = Cart.objects.get_or_create(user=request.user)
-    product = cart.products.filter(pk=pk).first()
+    user_cart, _ = Cart.objects.get_or_create(user=request.user)
+    product = user_cart.products.filter(pk=pk).first()
     if product is None:
-        messages.info(request, "product already removed")
+        messages.info(request, "Item was already removed from your cart.")
         return redirect("catalogue:cart")
 
-    cart.remove_product(product)
-    messages.success(request, "product successfully removed")
+    user_cart.remove_product(product)
+    messages.success(request, "Item removed from your cart.")
     return redirect("catalogue:cart")
 
 
@@ -88,23 +87,23 @@ def remove_from_cart(request, pk):
 def checkout(request):
     selected_ids = request.POST.getlist("products")
     if not selected_ids:
-        messages.error(request, "no product selected")
+        messages.error(request, "No items selected.")
         return redirect("catalogue:cart")
 
-    cart, _ = Cart.objects.get_or_create(user=request.user)
-    selected_products = cart.products.filter(pk__in=selected_ids).select_related(
+    user_cart, _ = Cart.objects.get_or_create(user=request.user)
+    selected_products = user_cart.products.filter(pk__in=selected_ids).select_related(
         "consignment",
     )
     if selected_products.count() != len(set(selected_ids)):
-        messages.error(request, "invalid product selection")
+        messages.error(request, "Invalid selection.")
         return redirect("catalogue:cart")
 
     for product in selected_products:
         if product.consignment.status != "listed":
-            messages.error(request, "item is sold to another buyer")
+            messages.error(request, f"{product} has been sold to another buyer.")
             return redirect("catalogue:cart")
         if product.expires_at <= timezone.now():
-            messages.error(request, f"{product} is no longer available")
+            messages.error(request, f"{product} is no longer available.")
             return redirect("catalogue:cart")
 
     request.session["checkout_product_ids"] = list(
@@ -119,16 +118,16 @@ def checkout_pay(request):
 
     selected_ids = request.session.get("checkout_product_ids", []) #for when user goes directly into the URL with no products selected
     if not selected_ids:
-        messages.error(request, "no product selected")
+        messages.error(request, "No items selected.")
         return redirect("catalogue:cart")
 
-    cart, _ = Cart.objects.get_or_create(user=request.user)
+    user_cart, _ = Cart.objects.get_or_create(user=request.user)
     products = list(
-        cart.products.filter(pk__in=selected_ids)
+        user_cart.products.filter(pk__in=selected_ids)
         .select_related("consignment")
     )
     if len(products) != len(set(selected_ids)):
-        messages.error(request, "invalid product selection")
+        messages.error(request, "Invalid selection.")
         return redirect("catalogue:cart")
 
     profile = CustomerProfile.objects.filter(user=request.user).first() #auto fills for user
@@ -146,13 +145,11 @@ def checkout_pay(request):
                     .filter(pk__in=selected_ids)
                     .select_related("consignment")
                 )
-                if len(locked_products) != len(set(selected_ids)):
-                    raise ValueError("selected product is no longer in the cart")
                 for product in locked_products:
                     if product.consignment.status != "listed":
-                        raise ValueError(f"{product} is sold to another buyer")
+                        raise ValueError(f"{product} has been sold to another buyer.")
                     if product.expires_at <= timezone.now():
-                        raise ValueError(f"{product} is no longer available")
+                        raise ValueError(f"{product} is no longer available.")
                     Order.objects.create(
                         buyer=request.user,
                         product=product,
@@ -163,14 +160,14 @@ def checkout_pay(request):
                         ],
                     )
                     product.consignment.product_paid() #updates status of product
-                cart.products.remove(*locked_products)
+                user_cart.products.remove(*locked_products)
                 del request.session["checkout_product_ids"]
         except ValueError as error:
             request.session.pop("checkout_product_ids", None)
-            messages.error(request, f"Payment failed: {error}")
+            messages.error(request, f"Payment failed. {error}")
             return redirect("catalogue:cart")
         else:
-            messages.success(request, "Payment successful")
+            messages.success(request, "Payment successful.")
             return redirect("catalogue:orders")
 
     total = sum(product.price for product in products)
