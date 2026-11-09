@@ -6,7 +6,7 @@ Run from source/bytesized (the folder with manage.py), after generating the data
 
 Algorithm: Random Forest Regressor inside a scikit-learn Pipeline. The pipeline
 one-hot encodes the text columns itself, so the app passes plain values such as
-{"category": "GPU", "brand": "msi", ...}. Values it never saw in training
+{"category": "Graphics Cards", "brand": "msi", ...}. Values it never saw in training
 (e.g. a new brand) are ignored instead of causing an error.
 """
 
