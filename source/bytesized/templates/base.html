@@ -4,13 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Byte Sized Tech{% endblock %} | Byte Sized Tech</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
 </head>
 <body>
     <header class="site-header">
         <div class="site-header__inner">
             <div class="brand">
-                <a href="{% url 'catalogue:home' %}">Byte Sized <span>Tech</span></a>
+                <a href="{% url 'catalogue:home' %}" aria-label="Byte Sized Tech home">
+                    <img class="brand__logo" src="{% static 'img/logo-mark-light.svg' %}" alt="" width="44" height="44">
+                    <span class="brand__name">Byte Sized <span>Tech</span></span>
+                </a>
                 <p>Consign with ease. Earn more on every part.</p>
             </div>
 
@@ -57,6 +61,7 @@
     <footer class="site-footer">
         <div class="site-footer__inner">
             <div>
+                <img class="footer-logo" src="{% static 'img/logo-mark.svg' %}" alt="Byte Sized Tech" width="48" height="48">
                 <h3>Byte Sized Tech</h3>
                 <p>Certified pre-owned computer parts. Consign what you no longer need, and buy inspected parts from other members at a fair price.</p>
             </div>
