@@ -43,14 +43,12 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
-from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
-from catalogue.management.commands.seed_core import CATEGORIES
 from catalogue.models import Cart, Category, Order, Product
 from consignments.models import Consignment, Inspection, PricingSetting
 
@@ -138,29 +136,7 @@ PHOTO_VIEWS = ["front", "back", "left", "right", "top", "bottom"]
 class Command(BaseCommand):
     help = "Create demo customers and consignments at every stage. Safe to run more than once."
 
-    def add_arguments(self, parser):
-        parser.add_argument(
-            "--reset", action="store_true",
-            help="Delete all demo-NNN consignments, their products, orders and photos, "
-                 "and any categories no longer in seed_core, then seed again.",
-        )
-
-    def reset_demo_data(self):
-        """Remove the earlier demo products so the seed can be re-run with a new product list."""
-        demo = Consignment.objects.filter(serial_number__startswith="demo-")
-        with transaction.atomic():
-            Order.objects.filter(product__consignment__in=demo).delete()
-            Product.objects.filter(consignment__in=demo).delete()
-            for inspection in Inspection.objects.filter(consignment__in=demo):
-                for view in PHOTO_VIEWS:
-                    getattr(inspection, f"photo_{view}").delete(save=False)  # removes the file too
-            demo.delete()  # inspections and cart rows go with them
-            Category.objects.exclude(name__in=CATEGORIES).filter(consignment__isnull=True).delete()
-        self.stdout.write("reset: demo consignments, products, orders and old categories removed")
-
     def handle(self, *args, **options):
-        if options["reset"]:
-            self.reset_demo_data()
         call_command("seed_core")  # categories first
 
         users = self.seed_customers()
@@ -331,7 +307,9 @@ class Command(BaseCommand):
             # the first, so the six required photo fields are always filled; the product page
             # skips the repeats.
             photo = real_photos[number % len(real_photos)]
-            field.save(f"{view}{photo.suffix}", ContentFile(photo.read_bytes()), save=False)
+            # Point the field at the file already in media/products (no copy), so the same
+            # picture is not stored twice and media/consignment stays empty.
+            field.name = f"products/{consignment.serial_number}/{photo.name}"
         inspection.save()
 
     def real_photos(self, product_id):
