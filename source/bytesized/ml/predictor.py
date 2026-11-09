@@ -1,43 +1,37 @@
 """
-STUB: for now the price comes from the seller's condition answers alone, using
-simple multipliers. When the real ML model exists, replace the body of
-predict_price().
+Price model: predicts a fair second-hand price (SGD) for a consignment.
+The model is trained by ml/training/train_price_model.py.
 """
 
 from decimal import Decimal
+from pathlib import Path
 
-BASE_PRICE = Decimal("1000.00")
+import joblib
+import pandas as pd
 
-# One multiplier per condition answer. Keys match Consignment.CONDITION_QUESTIONS.
-CONDITION_MULTIPLIERS = {
-    "powers_on": {"yes": Decimal("1.00"), "no": Decimal("0.30")},
-    "cosmetic_condition": {
-        "new": Decimal("1.00"),
-        "lightly_used": Decimal("0.90"),
-        "used": Decimal("0.75"),
-        "malfunction": Decimal("0.40"),
-    },
-    "repairs": {
-        "none": Decimal("1.00"),
-        "once": Decimal("0.90"),
-        "multiple": Decimal("0.75"),
-    },
-    "warranty_left": {
-        "none": Decimal("1.00"),
-        "under_3_months": Decimal("1.03"),
-        "3_to_6_months": Decimal("1.06"),
-        "over_6_months": Decimal("1.10"),
-    },
-}
+from .features import CATEGORICAL, FEATURES, NUMERIC
+
+MODEL = joblib.load(Path(__file__).resolve().parent / "models" / "price_model.joblib")
 
 
 def predict_price(consignment):
     """Return the predicted price (SGD, Decimal) for a consignment."""
-    if not consignment: #should not happen
-        raise ValueError("consignment is required")
-    
-    answers = consignment.condition_answers
-    price = BASE_PRICE
-    for question, multipliers in CONDITION_MULTIPLIERS.items():
-        price *= multipliers.get(answers.get(question), Decimal("1.00"))
-    return price.quantize(Decimal("0.01")) #returns a Decimal rounded to 2 decimal places
+    row = {}
+    for name in CATEGORICAL:
+        row[name] = "none"
+    for name in NUMERIC:
+        row[name] = 0
+
+    row["category"] = consignment.category.name
+    row["brand"] = consignment.brand
+
+    for name, value in consignment.specs_answers.items():
+        if name in row:
+            row[name] = value
+    for name, value in consignment.condition_answers.items():
+        if name in row:
+            row[name] = value
+
+    table = pd.DataFrame([row], columns=FEATURES)
+    price = MODEL.predict(table)[0]
+    return Decimal(str(price)).quantize(Decimal("0.01"))
