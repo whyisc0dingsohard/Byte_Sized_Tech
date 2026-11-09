@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 def validate_category_spec(value): #should never occur
@@ -41,4 +42,63 @@ class Product(models.Model):
     @property
     def price(self):
         return self.consignment.agreed_price
-    
+
+
+class Cart(models.Model):
+    user = models.OneToOneField(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="cart",
+    )
+    products = models.ManyToManyField(
+        Product,
+        blank=True,
+        related_name="carts",
+    )
+
+    def add_product(self, product):
+        self.products.add(product)
+
+    def remove_product(self, product):
+        self.products.remove(product)
+
+    def clear(self):
+        self.products.clear()
+
+
+class Order(models.Model):
+    DELIVERY_METHOD_CHOICES = [
+        ("pickup", "Pickup"),
+        ("delivery", "Delivery"),
+    ]
+    STATUS_CHOICES = [
+        ("paid", "Paid"),
+        ("packed", "Packed"),
+        ("delivering", "Delivering"),
+        ("delivered", "Delivered"),
+    ]
+
+    buyer = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        related_name="orders",
+    )
+    product = models.OneToOneField(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="order",
+    )
+    order_at = models.DateTimeField(default=timezone.now)
+    delivery_method = models.CharField(
+        max_length=8,
+        choices=DELIVERY_METHOD_CHOICES,
+    )
+    delivery_address = models.TextField(blank=True)
+    delivery_postal_code = models.CharField(max_length=6, blank=True)
+    to_delivery_date_time = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default="paid",
+    )
+    completed_date_time = models.DateTimeField(null=True, blank=True)

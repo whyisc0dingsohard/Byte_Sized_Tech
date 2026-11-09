@@ -14,6 +14,14 @@
                     <p>Price: ${{ product.price|floatformat:2 }}</p>
                     <p>Listed: {{ product.listed_at }}</p>
                     <p>Available until: {{ product.expires_at }}</p>
+                    {% if user.is_authenticated %}
+                        <form method="post" action="{% url 'catalogue:add_to_cart' product.pk %}">
+                            {% csrf_token %}
+                            <button type="submit">Add to cart</button>
+                        </form>
+                    {% else %}
+                        <a href="{% url 'accounts:customer_login' %}">Log in to add to cart</a>
+                    {% endif %}
                 </article>
             {% endfor %}
         </section>
