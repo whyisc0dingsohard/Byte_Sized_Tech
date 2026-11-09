@@ -10,4 +10,5 @@ urlpatterns = [
     path("my_product/sell/", views.sell, name="sell"),
     path("my_product/sell/quote/<int:pk>/", views.quote, name="quote"),
     path("staff/inspect/<int:pk>/", views.inspect, name="inspect"),
+    path("staff/receive/<int:pk>/", views.mark_received, name="mark_received"),
 ]
