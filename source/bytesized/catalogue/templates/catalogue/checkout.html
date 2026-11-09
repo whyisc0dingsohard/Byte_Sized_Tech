@@ -6,7 +6,7 @@
     <h1>Checkout</h1>
 
     {% for product in products %}
-        <article>
+        <article class="checkout-item">
             <h2>{{ product }}</h2>
             <p>Price: ${{ product.price|floatformat:2 }}</p>
         </article>

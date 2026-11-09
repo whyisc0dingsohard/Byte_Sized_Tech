@@ -71,7 +71,8 @@ def quote(request, pk):
             consignment.agreed_price = form.cleaned_data["agreed_price"]
             consignment.status = "agreed"
             consignment.save(update_fields=["agreed_price", "status"])
-            return redirect("catalogue:home") #INCOMPLETE
+            messages.success(request, "Quote accepted.")
+            return redirect("consignments:my_product")
 
     if consignment.status == "quoted": #still deciding, so base payout on the suggested price
         payout_price = consignment.suggested_price

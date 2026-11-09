@@ -1,46 +1,94 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Byte Sized Tech{% endblock %}</title>
+    <title>{% block title %}Byte Sized Tech{% endblock %} | Byte Sized Tech</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
 </head>
 <body>
-    <header style="background-color: #808080; color: white; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
-        <a href="{% url 'accounts:home' %}" style="color: white; text-decoration: none;">Byte Sized Tech</a>
-        <nav>
-            {% if user.is_authenticated %}
-                <span>{{ user.username }}</span>
-                <a href="{% url 'accounts:customer_profile' %}" style="color: white; margin-left: 1rem;">Profile</a>
-                <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit">Log out</button>
-                </form>
-            {% else %}
-                <a href="{% url 'accounts:customer_login' %}" style="color: white;">Log in</a>
-                <a href="{% url 'accounts:customer_signup' %}" style="color: white; margin-left: 1rem;">Register</a>
-            {% endif %}
-        </nav>
+    <header class="site-header">
+        <div class="site-header__inner">
+            <div class="brand">
+                <a href="{% url 'catalogue:home' %}" aria-label="Byte Sized Tech home">
+                    <img class="brand__logo" src="{% static 'img/logo-mark-light.svg' %}" alt="" width="44" height="44">
+                    <span class="brand__name">Byte Sized <span>Tech</span></span>
+                </a>
+                <p>Consign with ease. Earn more on every part.</p>
+            </div>
+
+            <div class="header-actions">
+                {% if user.is_authenticated %}
+                    <span class="header-user">Signed in as <strong>{{ user.username }}</strong></span>
+                    <a class="btn btn--ghost" href="{% url 'catalogue:cart' %}">Cart</a>
+                    <a class="btn btn--ghost" href="{% url 'accounts:customer_profile' %}">Profile</a>
+                    <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn--ghost">Log out</button>
+                    </form>
+                {% else %}
+                    <a class="btn btn--ghost" href="{% url 'accounts:customer_login' %}">Log In</a>
+                    <a class="btn" href="{% url 'accounts:customer_signup' %}">Register</a>
+                {% endif %}
+            </div>
+        </div>
     </header>
-    {% if messages %} 
-        <section>
-            {% for message in messages %}
-                <p>{{ message }}</p>
-            {% endfor %}
-        </section>
-    {% endif %}
-    <main style="display: flex; gap: 2rem;">
-        <aside>
-            <a href="{% url 'catalogue:home' %}">Catalogue</a>
-            {% if user.is_authenticated %}
-                <a href="{% url 'consignments:my_product' %}">My products</a>
-                <a href="{% url 'catalogue:cart' %}">Cart</a>
-                <a href="{% url 'catalogue:orders' %}">My Orders</a>
+
+    <div class="layout">
+        <nav class="sidebar" aria-label="Main navigation">
+            <a href="{% url 'catalogue:home' %}"
+               {% if request.resolver_match.view_name == 'catalogue:home' %}class="active"{% endif %}>Catalogue</a>
+            <a href="{% url 'catalogue:orders' %}"
+               {% if request.resolver_match.view_name == 'catalogue:orders' %}class="active"{% endif %}>My Orders</a>
+            <a href="{% url 'consignments:my_product' %}"
+               {% if request.resolver_match.app_name == 'consignments' %}class="active"{% endif %}>My Products</a>
+        </nav>
+
+        <main class="content">
+            {% if messages %}
+                <ul class="messages">
+                    {% for message in messages %}
+                        <li class="message message--{{ message.level_tag }}">{{ message }}</li>
+                    {% endfor %}
+                </ul>
             {% endif %}
-        </aside>
-        <section style="flex: 1;">
+
             {% block content %}{% endblock %}
-        </section>
-    </main>
+        </main>
+    </div>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <img class="footer-logo" src="{% static 'img/logo-mark.svg' %}" alt="Byte Sized Tech" width="48" height="48">
+                <h3>Byte Sized Tech</h3>
+                <p>Certified pre-owned computer parts. Consign what you no longer need, and buy inspected parts from other members at a fair price.</p>
+            </div>
+            <div>
+                <h3>Explore</h3>
+                <ul>
+                    <li><a href="{% url 'catalogue:home' %}">Catalogue</a></li>
+                    <li><a href="{% url 'consignments:my_product' %}">Sell your parts</a></li>
+                    <li><a href="{% url 'catalogue:orders' %}">Track an order</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Account</h3>
+                <ul>
+                    {% if user.is_authenticated %}
+                        <li><a href="{% url 'accounts:customer_profile' %}">Profile</a></li>
+                    {% else %}
+                        <li><a href="{% url 'accounts:customer_login' %}">Log In</a></li>
+                        <li><a href="{% url 'accounts:customer_signup' %}">Register</a></li>
+                    {% endif %}
+                    <li><a href="{% url 'accounts:staff_login' %}">Staff login</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__bottom">
+            &copy; {% now "Y" %} Byte Sized Tech. All rights reserved.
+        </div>
+    </footer>
 </body>
 </html>

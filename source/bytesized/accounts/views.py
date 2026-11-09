@@ -63,7 +63,7 @@ class CustomerLogoutView(LogoutView):
 
 
 def home(request):
-    return render(request, "accounts/home.html")
+    return redirect("catalogue:home")
 
 
 @login_required

@@ -1,0 +1,365 @@
+/* Byte Sized Tech - base styles. Loaded by templates/base.html on every page. */
+
+
+/* ==========================================================================
+   1. GENERAL  (applies to the whole site)
+   ========================================================================== */
+
+/* Colours and sizes, defined once and used below as var(--name) */
+:root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --brand: #0f766e;
+    --brand-dark: #0b5a54;
+    --brand-soft: #e6f4f2;
+    --ink: #0f172a;
+    --success: #166534;
+    --success-soft: #e8f6ed;
+    --danger: #b91c1c;
+    --danger-soft: #fdecec;
+    --info: #1e40af;
+    --info-soft: #e8effc;
+    --radius: 10px;
+    --max-width: 1200px;
+}
+
+/* -- Page -- */
+/* Padding counts inside an element's width, so inputs do not overflow */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+/* Header, layout and footer stack in a column; the layout grows to fill
+   the window, which keeps the footer at the bottom on short pages */
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+}
+
+/* -- Links and headings -- */
+a {
+    color: var(--brand);
+}
+
+a:hover {
+    color: var(--brand-dark);
+}
+
+h1, h2, h3 {
+    color: var(--ink);
+}
+
+h1 {
+    margin: 0 0 1rem;
+}
+
+/* -- Buttons -- */
+/* Every <button>, plus links styled as buttons (.btn) */
+button,
+.btn {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--brand);
+    border-radius: 8px;
+    background: var(--brand);
+    color: white;
+    font-size: 0.9rem;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+button:hover,
+.btn:hover {
+    background: var(--brand-dark);
+    border-color: var(--brand-dark);
+    color: white;
+}
+
+/* See-through button, used in the header */
+.btn--ghost {
+    background: transparent;
+    border-color: #64748b;
+}
+
+
+/* ==========================================================================
+   2. HEADER
+   ========================================================================== */
+
+/* -- Bar -- */
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--ink);
+    color: white;
+}
+
+.site-header__inner {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0.85rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+/* -- Logo and tagline (left) -- */
+.brand a,
+.brand a:hover {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    color: white;
+    font-size: 1.5rem;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+}
+
+/* Chip logo (an SVG, so it stays sharp at any size) */
+.brand__logo {
+    display: block;
+    flex-shrink: 0;
+}
+
+/* The word "Tech" in the logo's orange */
+.brand__name span {
+    color: #ff6b2c;
+}
+
+/* Small chip logo above the footer blurb */
+.footer-logo {
+    display: block;
+    margin-bottom: 0.5rem;
+}
+
+.brand p {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+}
+
+/* -- Username and buttons (right) -- */
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+
+/* ==========================================================================
+   3. PAGE BODY  (left menu + page content)
+   ========================================================================== */
+
+/* -- Two-column layout -- */
+.layout {
+    flex: 1;
+    width: 100%;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+/* -- Left menu -- */
+.sidebar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.6rem;
+}
+
+.sidebar a {
+    display: block;
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.sidebar a:hover {
+    background: var(--bg);
+}
+
+/* The page you are on (class added in base.html) */
+.sidebar a.active {
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    font-weight: bold;
+}
+
+/* -- Messages (e.g. "Item added to your cart.") -- */
+.messages {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+}
+
+.message {
+    margin-bottom: 0.5rem;
+    padding: 0.7rem 1rem;
+    border-radius: 8px;
+}
+
+.message--success { background: var(--success-soft); color: var(--success); }
+.message--error   { background: var(--danger-soft);  color: var(--danger); }
+.message--info    { background: var(--info-soft);    color: var(--info); }
+
+/* -- Cards: one rule per page, so each can be restyled on its own -- */
+
+/* Catalogue page: one product */
+.product-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--brand);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+}
+
+/* Cart page: one item in the cart */
+.cart-item {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.25rem;
+}
+
+/* Checkout page: one item being paid for */
+.checkout-item {
+    background: var(--brand-soft);
+    border-radius: var(--radius);
+    padding: 0.75rem 1.25rem;
+    margin-bottom: 0.5rem;
+}
+
+/* My Orders page: one order */
+.order-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--ink);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+}
+
+/* -- Forms (drawn by {{ form.as_p }}) -- */
+.content label {
+    display: block;
+    margin-top: 0.75rem;
+    font-weight: bold;
+}
+
+.content input[type="text"],
+.content input[type="email"],
+.content input[type="password"],
+.content input[type="number"],
+.content input[type="date"],
+.content input[type="file"],
+.content select,
+.content textarea {
+    width: 100%;
+    max-width: 480px;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+}
+
+/* -- Table (staff home page only) -- */
+.content table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+}
+
+.content th,
+.content td {
+    padding: 0.6rem 0.8rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.content th {
+    color: var(--muted);
+}
+
+
+/* ==========================================================================
+   4. FOOTER
+   ========================================================================== */
+
+/* -- Bar and columns -- */
+.site-footer {
+    background: var(--ink);
+    color: #cbd5e1;
+}
+
+.site-footer__inner {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 2rem 1.25rem 1.25rem;
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 2rem;
+}
+
+.site-footer h3 {
+    color: white;
+}
+
+/* -- Links (own hover colour, since the default is too dark here) -- */
+.site-footer ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.site-footer a {
+    color: #cbd5e1;
+    text-decoration: none;
+}
+
+.site-footer a:hover {
+    color: #5eead4;
+}
+
+/* -- Copyright line -- */
+.site-footer__bottom {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 1rem 1.25rem 1.5rem;
+    border-top: 1px solid #1e293b;
+    font-size: 0.85rem;
+    color: #94a3b8;
+}
+
+
+/* ==========================================================================
+   5. SMALL SCREENS  (800px wide or less)
+   ========================================================================== */
+
+/* Menu stacks above the content, footer columns stack too */
+@media (max-width: 800px) {
+    .layout,
+    .site-footer__inner {
+        grid-template-columns: 1fr;
+    }
+}

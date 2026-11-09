@@ -8,7 +8,7 @@
     {% if products %}
         <section>
             {% for product in products %}
-                <article>
+                <article class="product-card">
                     <h2>{{ product.consignment.brand }} {{ product.consignment.model_name }}</h2>
                     <p>Category: {{ product.consignment.category }}</p>
                     <p>Price: ${{ product.price|floatformat:2 }}</p>
