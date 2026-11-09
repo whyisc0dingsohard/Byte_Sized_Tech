@@ -5,21 +5,29 @@ the same columns it was trained on.
 
 Spec names match the category_spec in catalogue/management/commands/seed_core.py.
 Condition names match Consignment.CONDITION_QUESTIONS.
-Free-text specs (CPU/GPU "model", CPU "socket") are left out: they have too many
+Free-text specs (socket, chipset, colour) are left out: they have too many
 possible values to learn from.
 """
 
 # Text values. A spec that doesn't apply to a category (e.g. vram_gb for RAM) is "none".
 CATEGORICAL = [
-    "category",            # CPU, GPU, RAM, Storage
-    "brand",               # lowercase, as SellForm saves it
-    "chipset_maker",       # GPU
-    "memory_type",         # GPU
-    "generation",          # RAM
-    "form_factor",         # RAM and Storage
-    "drive_type",          # Storage
-    "interface",           # Storage
-    "powers_on",           # condition answers
+    "category",             # the nine categories in seed_core.py
+    "brand",                # lowercase, as SellForm saves it
+    "integrated_graphics",  # Processors
+    "chipset_maker",        # Graphics Cards
+    "memory_type",          # Graphics Cards (GDDR6 ...) and Motherboards (DDR5 ...)
+    "generation",           # RAM
+    "form_factor",          # RAM, Internal Storage and Motherboards
+    "drive_type",           # Internal Storage
+    "interface",            # Internal Storage
+    "case_type",            # PC Cases
+    "motherboard_support",  # PC Cases
+    "side_panel",           # PC Cases
+    "cooler_type",          # CPU Coolers
+    "lighting",             # CPU Coolers and PC Case Fans
+    "resolution",           # Monitors
+    "panel_type",           # Monitors
+    "powers_on",            # condition answers
     "cosmetic_condition",
     "repairs",
     "warranty_left",
@@ -27,15 +35,16 @@ CATEGORICAL = [
 
 # Number values. A spec that doesn't apply to a category is 0.
 NUMERIC = [
-    "cores",               # CPU
-    "threads",             # CPU
-    "base_clock_mhz",      # CPU
-    "vram_gb",             # GPU
-    "tdp_w",               # GPU
-    "capacity_gb",         # RAM and Storage
-    "modules",             # RAM
-    "speed_mts",           # RAM
-    "power_on_hours",      # Storage
+    "cores",                # Processors
+    "threads",              # Processors
+    "vram_gb",              # Graphics Cards
+    "capacity_gb",          # RAM and Internal Storage
+    "modules",              # RAM
+    "speed_mhz",            # RAM
+    "size_mm",              # CPU Coolers and PC Case Fans
+    "quantity",             # PC Case Fans
+    "screen_size_inch",     # Monitors
+    "refresh_rate_hz",      # Monitors
 ]
 
 FEATURES = CATEGORICAL + NUMERIC
