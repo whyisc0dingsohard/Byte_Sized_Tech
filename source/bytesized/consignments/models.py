@@ -217,6 +217,13 @@ class Consignment(models.Model):
         self.status = "sold"
         self.save(update_fields=["status"])
 
+    def mark_received(self):
+        if self.status != "agreed":
+            raise ValidationError("item is not on status agreed")
+        self.status = "received"
+        self.received_at = timezone.now()
+        self.save(update_fields=["status", "received_at"])
+
 
 class Inspection(models.Model):
     GRADE_CHOICES = [

@@ -87,8 +87,13 @@ def customer_profile(request):
 
 @staff_required
 def staff_home(request):
+    to_receive = Consignment.objects.filter(
+        status = "agreed"
+    ).order_by("handover_day")
     to_inspect = Consignment.objects.filter(
-        status__in = ["agreed", "received"]
+        status = "received"
     ).order_by("handover_day")
 
-    return render(request, "accounts/staff_home.html", {"to_inspect": to_inspect})
+    return render(request, 
+                  "accounts/staff_home.html", 
+                  {"to_receive": to_receive, "to_inspect": to_inspect})
