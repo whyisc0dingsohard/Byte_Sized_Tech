@@ -120,15 +120,32 @@ button:hover,
 /* -- Logo and tagline (left) -- */
 .brand a,
 .brand a:hover {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
     color: white;
-    font-size: 1.6rem;
+    font-size: 1.5rem;
     font-weight: bold;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     text-decoration: none;
 }
 
-/* The word "Tech" in teal */
-.brand span {
-    color: #5eead4;
+/* Chip logo (an SVG, so it stays sharp at any size) */
+.brand__logo {
+    display: block;
+    flex-shrink: 0;
+}
+
+/* The word "Tech" in the logo's orange */
+.brand__name span {
+    color: #ff6b2c;
+}
+
+/* Small chip logo above the footer blurb */
+.footer-logo {
+    display: block;
+    margin-bottom: 0.5rem;
 }
 
 .brand p {
