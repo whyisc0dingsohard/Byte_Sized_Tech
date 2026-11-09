@@ -11,7 +11,7 @@
     <form method="post" action="{% url 'catalogue:checkout' %}">
         {% csrf_token %}
         {% for product in cart.products.all %}
-            <article>
+            <article class="cart-item">
                 <input
                     type="checkbox"
                     name="products"

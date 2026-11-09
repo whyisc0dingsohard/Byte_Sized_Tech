@@ -6,7 +6,7 @@
     <h1>My Orders</h1>
 
     {% for order in orders %}
-        <article>
+        <article class="order-card">
             <h2>{{ order.product }}</h2>
             <p>Price paid: ${{ order.product.price|floatformat:2 }}</p>
             <p>Status: {{ order.get_status_display }}</p>
