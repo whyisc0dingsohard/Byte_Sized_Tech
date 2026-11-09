@@ -218,7 +218,3 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-
-# Media
-/source/bytesized/media/*
-!/source/bytesized/media/.gitkeep
