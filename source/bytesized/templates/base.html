@@ -32,7 +32,11 @@
     <main style="display: flex; gap: 2rem;">
         <aside>
             <a href="{% url 'catalogue:home' %}">Catalogue</a>
-            <a href="{% url 'consignments:sell' %}">Sell product</a>
+            {% if user.is_authenticated %}
+                <a href="{% url 'consignments:my_product' %}">My products</a>
+                <a href="{% url 'catalogue:cart' %}">Cart</a>
+                <a href="{% url 'catalogue:orders' %}">My Orders</a>
+            {% endif %}
         </aside>
         <section style="flex: 1;">
             {% block content %}{% endblock %}
