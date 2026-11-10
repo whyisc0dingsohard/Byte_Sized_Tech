@@ -44,6 +44,14 @@ class Product(models.Model):
         return self.consignment.agreed_price
 
     @property
+    def discount_percent(self):
+        """How far the listed price is below the estimated (suggested) price, in %."""
+        estimated = self.consignment.suggested_price
+        if not estimated or estimated <= self.price:
+            return 0
+        return round((estimated - self.price) / estimated * 100)
+
+    @property
     def days_left(self):
         return max((self.expires_at - timezone.now()).days, 0)
 
@@ -53,6 +61,13 @@ class Product(models.Model):
         inspection = getattr(self.consignment, "inspection", None)
         return inspection.main_photo if inspection else None
 
+    @property
+    def photos(self):
+        """The main photo first, then any other photos."""
+        inspection = getattr(self.consignment, "inspection", None)
+        if inspection is None:
+            return []
+        return [inspection.main_photo] + [p.image for p in inspection.other_photos.all()]
 
 
 class Cart(models.Model):

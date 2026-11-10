@@ -1,3 +1,5 @@
+from itertools import groupby
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -20,7 +22,41 @@ def product_list(request):
         .select_related("consignment", "consignment__category", "consignment__inspection") #grabs their consignment & category in one query
         .order_by("consignment__category__name", "-listed_at") #grouped by category, newest first
     )
-    return render(request, "catalogue/home.html", {"products": products})
+    # Rows on the page: newly listed, greatest discounts, then one row per category
+    newest = list(products.order_by("-listed_at")[:25])
+    discounted = sorted(
+        (product for product in products if product.discount_percent),
+        key=lambda product: product.discount_percent,
+        reverse=True, #biggest discount % (listed price vs suggested price) first
+    )[:25]
+    sections = [("Newly listed", newest), ("Greatest discounts", discounted)]
+    for category, group in groupby(products, key=lambda product: product.consignment.category):
+        sections.append((category.name, list(group)))
+    return render(request, "catalogue/home.html", {"products": products, "sections": sections})
+
+
+def product_detail(request, pk):
+    product = get_object_or_404(
+        Product.objects.select_related("consignment", "consignment__category"),
+        pk=pk,
+    )
+    consignment = product.consignment
+    specs = [
+        (name.replace("_", " ").capitalize(), value)
+        for name, value in consignment.specs_answers.items()
+    ]
+    available = consignment.status == "listed" and product.expires_at > timezone.now()
+    return render(
+        request,
+        "catalogue/product_detail.html",
+        {
+            "product": product,
+            "consignment": consignment,
+            "photos": product.photos,
+            "specs": specs,
+            "available": available,
+        },
+    )
 
 
 @login_required
@@ -61,6 +97,9 @@ def add_to_cart(request, pk):
         else:
             user_cart.add_product(product)
             messages.success(request, "Item added to your cart.")
+        if request.POST.get("buy_now"): #the "Buy now" button: go straight to checkout with only this item
+            request.session["checkout_product_ids"] = [product.pk]
+            return redirect("catalogue:checkout_pay")
 
     # stay on the page the user came from
     back = request.META.get("HTTP_REFERER", "")

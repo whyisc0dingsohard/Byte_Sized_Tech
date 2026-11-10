@@ -273,6 +273,10 @@ button:hover,
     padding: 0.6rem;
 }
 
+.product-card > a {
+    text-decoration: none; /* no underline on the photo + title link */
+}
+
 .product-card p {
     margin: 0.15rem 0;
 }
@@ -285,7 +289,16 @@ button:hover,
     background: #fff;
 }
 
-/* Condition grade: a coloured letter (A best). Sits on the card's corner; plain on the product page */
+/* Biggest: title and price. Smallest: days left */
+.product-card__title {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.95rem;
+    font-weight: bold;
+    color: var(--ink);
+}
+
+/* Condition grade: a coloured circle with the letter (A best), on the corner of a catalogue card */
 .grade-badge {
     display: inline-block;
     width: 1.8rem;
@@ -308,20 +321,26 @@ button:hover,
 .grade-badge--B { background: #b45309; }
 .grade-badge--C { background: var(--danger); }
 
-/* Biggest: title and price. Smallest: days left */
-.product-card__title {
-    display: block;
-    margin-top: 0.4rem;
-    font-size: 0.95rem;
-    font-weight: bold;
-    color: var(--ink);
-    text-decoration: none;
-}
-
 .product-card__price {
     font-size: 1.2rem;
     font-weight: bold;
     color: var(--brand-dark);
+}
+
+/* Discount badge, used on the card and the product page */
+.product-discount {
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 6px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: bold;
+}
+
+.product-card .product-discount {
+    font-size: 0.7rem;
+    margin-left: 0.25rem;
 }
 
 .product-card__meta {
@@ -459,6 +478,136 @@ button:hover,
 @media (max-width: 800px) {
     .layout,
     .site-footer__inner {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ==========================================================================
+   6. PRODUCT PAGE  (photo gallery on the product detail page)
+   ========================================================================== */
+
+/* -- Two columns: gallery on the left, details on the right -- */
+.product-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+}
+
+/* -- Gallery: one large picture, a row of small ones below -- */
+.gallery__main {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    padding: 1.5rem;
+    object-fit: contain;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.gallery__thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.gallery__thumb {
+    width: 72px;
+    height: 72px;
+    padding: 4px;
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.gallery__thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* The picture currently shown large */
+.gallery__thumb.is-active {
+    border-color: var(--brand);
+}
+
+/* -- Details -- */
+.product-price {
+    font-size: 1.6rem;
+    font-weight: bold;
+    color: var(--brand-dark);
+}
+
+.product-estimate {
+    color: var(--muted);
+}
+
+.spec-table {
+    margin-bottom: 1rem;
+}
+
+/* -- Add to cart (outlined) and Buy now (filled), side by side -- */
+.buy-buttons {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.buy-buttons button {
+    flex: 1;
+    padding: 0.8rem 1rem;
+    border: 2px solid var(--brand);
+    border-radius: 6px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.buy-buttons__cart {
+    background: var(--surface);
+    color: var(--brand);
+}
+
+.buy-buttons__now {
+    background: var(--brand);
+    color: #fff;
+}
+
+/* -- Tabs under the photo: Spec, Inspector description, Warranty -- */
+.tabs {
+    margin-top: 2rem;
+}
+
+.tabs__buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.tab-button {
+    padding: 0.5rem 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--ink);
+    border-radius: 8px;
+    color: var(--ink);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* The tab currently shown */
+.tab-button.is-active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+}
+
+@media (max-width: 800px) {
+    .product-detail {
         grid-template-columns: 1fr;
     }
 }

@@ -3,24 +3,23 @@
 {% block title %}Catalogue{% endblock %}
 
 {% block content %}
-    <h1>Catalogue</h1>
-
     {% if products %}
-        {% regroup products by consignment.category as groups %}
-        {% for group in groups %}
+        {% for title, items in sections %}
             <section class="product-section">
-                <h2>{{ group.grouper }}</h2>
+                <h2>{{ title }}</h2>
                 <div class="product-row">
                     <button type="button" class="product-row__arrow product-row__arrow--prev" aria-label="Scroll left">&lsaquo;</button>
                     <div class="product-row__track">
-                        {% for product in group.list %}
+                        {% for product in items %}
                             <article class="product-card">
                                 <span class="grade-badge grade-badge--{{ product.consignment.inspection.grade }}">{{ product.consignment.inspection.grade }}</span>
-                                {% if product.main_photo %}
-                                    <img class="product-card__image" src="{{ product.main_photo.url }}" alt="">
-                                {% endif %}
-                                <span class="product-card__title">{{ product.consignment.brand|upper }} {{ product.consignment.model_name }}</span>
-                                <p class="product-card__price">${{ product.price|floatformat:2 }}</p>
+                                <a href="{% url 'catalogue:product_detail' product.pk %}">
+                                    {% if product.main_photo %}
+                                        <img class="product-card__image" src="{{ product.main_photo.url }}" alt="">
+                                    {% endif %}
+                                    <span class="product-card__title">{{ product.consignment.brand|upper }} {{ product.consignment.model_name }}</span>
+                                </a>
+                                <p class="product-card__price">${{ product.price|floatformat:2 }}{% if product.discount_percent %} <span class="product-discount">{{ product.discount_percent }}% off</span>{% endif %}</p>
                                 <p class="product-card__meta">Date listed: {{ product.listed_at|date:"j M Y" }}</p>
                                 <p class="product-card__days">{{ product.days_left }} day{{ product.days_left|pluralize }} left</p>
                             </article>

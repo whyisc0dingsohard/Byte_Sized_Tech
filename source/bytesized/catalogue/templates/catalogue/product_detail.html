@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}{{ consignment.brand|upper }} {{ consignment.model_name|title }}{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'catalogue:home' %}">&larr; Back to catalogue</a></p>
+
+    <div class="product-detail">
+        <div class="gallery">
+            {% if photos %}
+                <img id="gallery-main" class="gallery__main" src="{{ photos.0.url }}" alt="{{ consignment.brand|upper }} {{ consignment.model_name }}">
+                {% if photos|length > 1 %}
+                    <div class="gallery__thumbs">
+                        {% for photo in photos %}
+                            <button type="button" class="gallery__thumb{% if forloop.first %} is-active{% endif %}" data-src="{{ photo.url }}" aria-label="Show view {{ forloop.counter }}">
+                                <img src="{{ photo.url }}" alt="">
+                            </button>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% else %}
+                <p>No photos yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="product-info">
+            <h1>{{ consignment.brand|upper }} {{ consignment.model_name|title }}</h1>
+            <p>{{ consignment.category }}</p>
+            <p class="product-price">Listed price: ${{ product.price|floatformat:2 }}</p>
+            {% if consignment.suggested_price %}
+                <p class="product-estimate">
+                    Estimated price: <s>${{ consignment.suggested_price|floatformat:2 }}</s>
+                    {% if product.discount_percent %}<span class="product-discount">{{ product.discount_percent }}% off</span>{% endif %}
+                </p>
+            {% endif %}
+            {% if consignment.inspection %}
+                <p>Condition grade: {{ consignment.inspection.grade }}</p>
+            {% endif %}
+
+            {% if not available %}
+                <p><strong>This product is no longer available.</strong></p>
+            {% elif user.is_authenticated %}
+                <form class="buy-buttons" method="post" action="{% url 'catalogue:add_to_cart' product.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="buy-buttons__cart">Add to cart</button>
+                    <button type="submit" name="buy_now" value="1" class="buy-buttons__now">Buy now</button>
+                </form>
+            {% else %}
+                <a href="{% url 'accounts:customer_login' %}">Log in to add to cart</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="tabs">
+        <div class="tabs__buttons">
+            <button type="button" class="tab-button is-active" data-tab="tab-spec">Spec</button>
+            <button type="button" class="tab-button" data-tab="tab-inspector">Inspector description</button>
+            <button type="button" class="tab-button" data-tab="tab-warranty">Warranty</button>
+        </div>
+
+        <div class="tab-panel" id="tab-spec">
+            <table class="spec-table">
+                {% for label, value in specs %}
+                    <tr><th>{{ label }}</th><td>{{ value }}</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        <div class="tab-panel" id="tab-inspector" hidden>
+            {% if consignment.inspection.notes %}
+                <p>{{ consignment.inspection.notes|linebreaksbr }}</p>
+            {% else %}
+                <p>No notes from the inspector.</p>
+            {% endif %}
+        </div>
+
+        <div class="tab-panel" id="tab-warranty" hidden>
+            <ul>
+                <li>Every item is inspected and graded by our team before it is listed. The grade shown is its condition at inspection.</li>
+                <li>Returns: you can return an item within 7 days of delivery if it does not match its listing (grade, specifications or photos).</li>
+                <li>Warranty: items carry a 30-day warranty against faults that were not present at inspection.</li>
+                <li>The warranty does not cover physical damage, misuse or changes made after delivery.</li>
+                <li>Refunds are made to the original payment method once the returned item has been checked.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Clicking a tab button shows its panel and hides the others.
+        document.querySelectorAll(".tab-button").forEach(function (button) {
+            button.addEventListener("click", function () {
+                document.querySelectorAll(".tab-button").forEach(function (other) {
+                    other.classList.toggle("is-active", other === button);
+                });
+                document.querySelectorAll(".tab-panel").forEach(function (panel) {
+                    panel.hidden = panel.id !== button.dataset.tab;
+                });
+            });
+        });
+
+        // Clicking a small picture shows it large.
+        document.querySelectorAll(".gallery__thumb").forEach(function (button) {
+            button.addEventListener("click", function () {
+                document.getElementById("gallery-main").src = button.dataset.src;
+                document.querySelectorAll(".gallery__thumb").forEach(function (other) {
+                    other.classList.remove("is-active");
+                });
+                button.classList.add("is-active");
+            });
+        });
+    </script>
+{% endblock %}
