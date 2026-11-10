@@ -4,6 +4,7 @@
 
 {% block content %}
     <h1>Staff home</h1>
+    <p><a href="{% url 'catalogue:staff_orders' %}">Orders to fulfil</a></p>
     <h2>Waiting for handover</h2>
 
     {% if to_receive %}

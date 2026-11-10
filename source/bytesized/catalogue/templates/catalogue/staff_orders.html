@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Orders{% endblock %}
+
+{% block content %}
+    <h1>Orders to fulfil</h1>
+
+    {% if orders %}
+        <table border="1" cellpadding="6">
+            <tr>
+                <th>ID</th>
+                <th>Product</th>
+                <th>Buyer</th>
+                <th>Method</th>
+                <th>Address</th>
+                <th>Status</th>
+                <th>Next step</th>
+            </tr>
+            {% for order in orders %}
+                <tr>
+                    <td>{{ order.pk }}</td>
+                    <td>{{ order.product }}</td>
+                    <td>{{ order.buyer.username }}</td>
+                    <td>{{ order.get_delivery_method_display }}</td>
+                    <td>{{ order.delivery_address|default:"-" }} {{ order.delivery_postal_code }}</td>
+                    <td>{{ order.get_status_display }}</td>
+                    <td>
+                        <form method="post" action="{% url 'catalogue:update_order' order.pk %}">
+                            {% csrf_token %}
+                            {% if order.status == "paid" %}
+                                <button type="submit" name="action" value="pack">Mark packed</button>
+                            {% elif order.status == "packed" %}
+                                {{ date_form.delivery_date_time }}
+                                <button type="submit" name="action" value="deliver">Mark delivering</button>
+                            {% elif order.status == "delivering" %}
+                                <button type="submit" name="action" value="complete">Mark delivered</button>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>No orders to fulfil.</p>
+    {% endif %}
+{% endblock %}

@@ -102,3 +102,23 @@ class Order(models.Model):
         default="paid",
     )
     completed_date_time = models.DateTimeField(null=True, blank=True)
+
+    def mark_packed(self):
+        if self.status != "paid":
+            raise ValidationError("order is not on status paid")
+        self.status = "packed"
+        self.save(update_fields=["status"])
+
+    def mark_delivering(self, delivery_date_time):
+        if self.status != "packed":
+            raise ValidationError("order is not on status packed")
+        self.status = "delivering"
+        self.to_delivery_date_time = delivery_date_time
+        self.save(update_fields=["status", "to_delivery_date_time"])
+
+    def mark_delivered(self):
+        if self.status != "delivering":
+            raise ValidationError("order is not on status delivering")
+        self.status = "delivered"
+        self.completed_date_time = timezone.now()
+        self.save(update_fields=["status", "completed_date_time"])                    # E: which two fields changed?
