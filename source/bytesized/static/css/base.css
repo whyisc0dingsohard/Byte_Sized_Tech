@@ -412,11 +412,83 @@ button:hover,
     color: var(--muted);
 }
 
-/* Cart page: one item in the cart */
+/* Cart page: one item in the cart (checkbox, photo, title and price, remove button in a row) */
 .cart-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.cart-item__image {
+    display: block;
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+    background: #fff;
+}
+
+/* The title and price take the space left over, which pushes Remove to the right */
+.cart-item__info {
+    flex: 1;
+}
+
+/* Small grey brand name above the bold title */
+.cart-item__brand {
+    margin: 0 0 0.25rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.cart-item__title {
+    font-weight: bold;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.cart-item__price {
+    margin: 0.5rem 0 0;
+    font-size: 1.1rem;
+    font-weight: bold;
+    color: var(--danger);
+}
+
+/* Remove looks like plain grey text, not a button, so it does not compete with Check out */
+.cart-item__remove {
+    padding: 0.25rem 0.5rem;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+}
+
+.cart-item__remove:hover {
+    background: transparent;
+    color: var(--danger);
+}
+
+/* Cart page: "Total selected" with the amount on the right, and a full-width Check out under it */
+.cart-summary {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
     padding: 1rem 1.25rem;
+}
+
+.cart-summary__total {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 1rem;
+    font-size: 1.2rem;
+}
+
+.cart-summary__checkout {
+    display: block;
+    width: 100%;
+    padding: 0.8rem 1rem;
 }
 
 /* Checkout page: one item being paid for */

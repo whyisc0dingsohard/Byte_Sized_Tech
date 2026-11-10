@@ -62,7 +62,7 @@ def product_detail(request, pk):
 @login_required
 def cart(request):
     user_cart, _ = Cart.objects.get_or_create(user=request.user)
-    prefetch_related_objects([user_cart], "products__consignment")
+    prefetch_related_objects([user_cart], "products__consignment__inspection") #inspection holds the photo
     total = sum(product.price for product in user_cart.products.all())
     return render(
         request,
