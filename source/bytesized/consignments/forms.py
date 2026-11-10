@@ -1,6 +1,18 @@
 from django import forms
 
-from .models import Consignment, Inspection, PricingSetting
+from .models import Consignment, Inspection, InspectionPhoto, PricingSetting
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField): #an image field that accepts several files at once
+    widget = MultipleFileInput(attrs={"accept": "image/*"})
+
+    def clean(self, data, initial=None):
+        files = data if isinstance(data, list) else [data]
+        return [super(MultipleImageField, self).clean(file, initial) for file in files if file]
 
 
 class SellForm(forms.ModelForm):
@@ -66,6 +78,8 @@ class SellForm(forms.ModelForm):
 
 
 class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
+    other_photos = MultipleImageField(required=False, label="Other photos (optional)")
+
     class Meta:
         model = Inspection
         fields = (
@@ -77,12 +91,7 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
             "revised_price",
             "grade",
             "notes",
-            "photo_front",
-            "photo_back",
-            "photo_left",
-            "photo_right",
-            "photo_top",
-            "photo_bottom",
+            "main_photo",
         )
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -125,6 +134,12 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
             setattr(self.instance, field_name, cleaned.get(field_name))
 
         return cleaned
+
+    def save(self):
+        inspection = super().save()
+        for image in self.cleaned_data["other_photos"]: #optional, any number
+            InspectionPhoto.objects.create(inspection=inspection, image=image)
+        return inspection
 
 
 class QuoteForm(forms.ModelForm):

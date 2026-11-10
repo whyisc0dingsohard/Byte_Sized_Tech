@@ -10,34 +10,12 @@ from django.utils import timezone
 from django.db import models, transaction
 
 
-def _inspection_photo_path(instance, filename, position):
-    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    suffix = f".{extension}" if extension else ""
-    return f"consignment/{instance.consignment.pk}_{position}{suffix}"
+def inspection_main_photo_path(instance, filename):
+    return f"consignment/{instance.consignment.pk}_main_{filename}"
 
 
-def inspection_photo_front_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "front")
-
-
-def inspection_photo_back_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "back")
-
-
-def inspection_photo_left_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "left")
-
-
-def inspection_photo_right_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "right")
-
-
-def inspection_photo_top_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "top")
-
-
-def inspection_photo_bottom_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "bottom")
+def inspection_other_photo_path(instance, filename):
+    return f"consignment/{instance.inspection.consignment.pk}_{filename}"
 
 
 class PricingSetting(models.Model): #a one row table that stores the pricing settings for the consignments
@@ -240,21 +218,13 @@ class Inspection(models.Model):
     grade = models.CharField(max_length=4, choices=GRADE_CHOICES)
     notes = models.TextField(blank=True)
     inspected_at = models.DateTimeField(auto_now_add=True)
-    photo_front = models.ImageField(
-        upload_to=inspection_photo_front_path,
+    main_photo = models.ImageField(upload_to=inspection_main_photo_path)
+
+
+class InspectionPhoto(models.Model): #optional extra photos, as many as the inspector uploads
+    inspection = models.ForeignKey(
+        Inspection,
+        on_delete=models.CASCADE,
+        related_name="other_photos",
     )
-    photo_back = models.ImageField(
-        upload_to=inspection_photo_back_path,
-    )
-    photo_left = models.ImageField(
-        upload_to=inspection_photo_left_path,
-    )
-    photo_right = models.ImageField(
-        upload_to=inspection_photo_right_path,
-    )
-    photo_top = models.ImageField(
-        upload_to=inspection_photo_top_path,
-    )
-    photo_bottom = models.ImageField(
-        upload_to=inspection_photo_bottom_path,
-    )
+    image = models.ImageField(upload_to=inspection_other_photo_path)

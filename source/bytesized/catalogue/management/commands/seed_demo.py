@@ -50,7 +50,7 @@ from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
 from catalogue.models import Cart, Category, Order, Product
-from consignments.models import Consignment, Inspection, PricingSetting
+from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
 # media/products/demo-001/ (see media/products/README.txt). Every product must have some.
@@ -127,10 +127,6 @@ CUSTOMERS = [
 # Answers use the same lowercase text the sell form saves for brand, model and serial.
 
 from catalogue.seed_data import ITEMS  # noqa: E402  (the demo product list)
-
-# ------------------------------------------------------------------- photos
-PHOTO_VIEWS = ["front", "back", "left", "right", "top", "bottom"]
-
 
 # ------------------------------------------------------------------ command
 class Command(BaseCommand):
@@ -301,16 +297,13 @@ class Command(BaseCommand):
                 f"{consignment.serial_number}: no photos in media/products/{consignment.serial_number}/. "
                 f"Put them there as 1.webp, 2.webp ... (every product needs at least one photo)."
             )
-        for number, view in enumerate(PHOTO_VIEWS):
-            field = getattr(inspection, f"photo_{view}")
-            # Photo 1 is the main picture. A product with fewer than six photos repeats from
-            # the first, so the six required photo fields are always filled; the product page
-            # skips the repeats.
-            photo = real_photos[number % len(real_photos)]
-            # Point the field at the file already in media/products (no copy), so the same
-            # picture is not stored twice and media/consignment stays empty.
-            field.name = f"products/{consignment.serial_number}/{photo.name}"
+        # Photo 1 is the main photo, the rest are the other photos. The fields point at the
+        # files already in media/products (no copy), so media/consignment stays empty.
+        folder = f"products/{consignment.serial_number}"
+        inspection.main_photo.name = f"{folder}/{real_photos[0].name}"
         inspection.save()
+        for photo in real_photos[1:]:
+            InspectionPhoto.objects.create(inspection=inspection, image=f"{folder}/{photo.name}")
 
     def real_photos(self, product_id):
         """Photos in media/products/<product id>, in order (1.webp, 2.webp ...), or [] if none."""
