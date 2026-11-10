@@ -153,7 +153,10 @@ def inspect(request, pk):
         if form.is_valid():
             with transaction.atomic():
                 inspection = form.save()
-                if inspection.revised_price < consignment.agreed_price:
+                if inspection.grade == "Fail":
+                    consignment.status = "return_to_owner"
+                    consignment.save(update_fields=["status"])
+                elif inspection.revised_price < consignment.agreed_price:
                     consignment.status = "revised_price"
                     consignment.save(update_fields=["status"])
                 else:
@@ -171,4 +174,12 @@ def mark_received(request, pk):
     consignment = get_object_or_404(Consignment, pk=pk, status="agreed")
     consignment.mark_received()
     messages.success(request, f"Consignment {consignment.pk} marked as received.")
+    return redirect("accounts:staff_home")
+
+@staff_required
+@require_POST
+def mark_returned(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, status="return_to_owner")
+    consignment.mark_returned()
+    messages.success(request, f"Consignment {consignment.pk} marked as returned to owner.")
     return redirect("accounts:staff_home")

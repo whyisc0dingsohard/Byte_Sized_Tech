@@ -63,4 +63,37 @@
     {% else %}
         <p>Nothing to inspect.</p>
     {% endif %}
+
+    <h2>Waiting to return to owner</h2>
+
+    {% if to_return %}
+        <table border="1" cellpadding="6">
+            <tr>
+                <th>ID</th>
+                <th>Item</th>
+                <th>Seller</th>
+                <th>Handover day</th>
+                <th>Agreed price</th>
+                <th></th>
+            </tr>
+            {% for consignment in to_return %}
+                <tr>
+                    <td>{{ consignment.pk }}</td>
+                    <td>{{ consignment.brand }} {{ consignment.model_name }}</td>
+                    <td>{{ consignment.seller.username }}</td>
+                    <td>{{ consignment.handover_day }}</td>
+                    <td>${{ consignment.agreed_price }}</td>
+                    <td>
+                        <form method="post" action="{% url 'consignments:mark_returned' consignment.pk %}">
+                            {% csrf_token %}
+                            <button type="submit">Mark returned</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>Nothing to return.</p>
+    {% endif %}
+    
 {% endblock %}

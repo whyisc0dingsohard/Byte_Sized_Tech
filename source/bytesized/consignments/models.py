@@ -224,6 +224,12 @@ class Consignment(models.Model):
         self.received_at = timezone.now()
         self.save(update_fields=["status", "received_at"])
 
+    def mark_returned(self):
+        if self.status != "return_to_owner":
+            raise ValidationError("item is not on status return_to_owner")
+        self.status = "returned"
+        self.save(update_fields=["status"])
+
 
 class Inspection(models.Model):
     GRADE_CHOICES = [
