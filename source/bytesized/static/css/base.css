@@ -225,6 +225,65 @@ button:hover,
 
 /* -- Cards: one rule per page, so each can be restyled on its own -- */
 
+/* Catalogue page: banner at the top. The pictures sit side by side and slide across by themselves
+   (4 pictures, each held for 5 seconds then 0.7 seconds to slide: 22.8 seconds in all). The first picture is repeated at the end so the loop has no jump back. */
+.banner__viewport {
+    overflow: hidden;
+    border-radius: var(--radius);
+}
+
+.banner__track {
+    display: flex;
+    animation: banner-slide 22.8s ease-in-out infinite;
+}
+
+.banner__slide {
+    flex: 0 0 100%;
+    width: 100%;
+    height: auto;
+}
+
+/* Hold each picture for 5 seconds (21.93% of 22.8s), then take 0.7 seconds (3.07%) to slide to the next */
+@keyframes banner-slide {
+    0%, 21.93%  { transform: translateX(0); }
+    25%, 46.93% { transform: translateX(-100%); }
+    50%, 71.93% { transform: translateX(-200%); }
+    75%, 96.93% { transform: translateX(-300%); }
+    100%        { transform: translateX(-400%); }
+}
+
+/* Dots underneath: each one lights up while its picture is showing */
+.banner__dots {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.banner__dots span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    animation: banner-dot 22.8s infinite;
+}
+
+.banner__dots span:nth-child(1) { animation-delay: -22.8s; }
+.banner__dots span:nth-child(2) { animation-delay: -17.1s; }
+.banner__dots span:nth-child(3) { animation-delay: -11.4s; }
+.banner__dots span:nth-child(4) { animation-delay: -5.7s; }
+
+@keyframes banner-dot {
+    0%, 25%    { background: var(--brand); }
+    25.01%, 100% { background: #cbd5e1; }
+}
+
+/* Hovering over the banner pauses it */
+.banner:hover .banner__track,
+.banner:hover .banner__dots span {
+    animation-play-state: paused;
+}
+
 /* Catalogue page: a row of products per category that scrolls sideways */
 .product-section h2 {
     margin: 1.5rem 0 0.5rem;
