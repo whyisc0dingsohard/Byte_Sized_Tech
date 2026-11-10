@@ -427,14 +427,44 @@ button:hover,
     margin-bottom: 0.5rem;
 }
 
-/* My Orders page: one order */
-.order-card {
+/* My Orders page: one card per delivery date and time, holding all orders delivered then */
+.order-group {
     background: var(--surface);
     border: 1px solid var(--border);
     border-left: 4px solid var(--ink);
     border-radius: var(--radius);
     padding: 1rem 1.25rem;
     margin-bottom: 1rem;
+}
+
+.order-group__date {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+}
+
+/* One order inside the card: photo on the left, price and status on the right */
+.order-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.order-item p {
+    margin: 0.15rem 0;
+}
+
+.order-item__image {
+    width: 90px;
+    height: 90px;
+    object-fit: contain;
+    background: #fff;
+}
+
+.order-item__price {
+    font-weight: bold;
+    color: var(--brand-dark);
 }
 
 /* -- Forms (drawn by {{ form.as_p }}) -- */

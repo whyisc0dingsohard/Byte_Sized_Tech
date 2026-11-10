@@ -38,7 +38,7 @@ WHAT IS STILL MISSING (not built yet, so not demoed):
     cart_hold_minutes, cart_max_items
 """
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -49,6 +49,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
+from catalogue.forms import SLOT_STARTS
 from catalogue.models import Cart, Category, Order, Product
 from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
@@ -269,15 +270,21 @@ class Command(BaseCommand):
     def make_order(self, consignment, buyer, spec):
         """One Order row per product, like checkout_pay creates."""
         now = timezone.now()
-        delivery_in = spec["delivery_in_days"]
         delivered = spec["status"] == "delivered"
+        delivery_in = spec["delivery_in_days"]
+        if spec["method"] == "pickup" or delivery_in is None: #pickups have no delivery date
+            delivery_at = None
+        else: #same hours the checkout offers; the day picks the slot so the demo shows a mix
+            day = timezone.localdate() + timedelta(days=delivery_in)
+            slot_start = SLOT_STARTS[delivery_in % len(SLOT_STARTS)]
+            delivery_at = timezone.make_aware(datetime.combine(day, time(slot_start)))
         Order.objects.create(
             buyer=buyer, product=consignment.product,
             order_at=now - timedelta(days=spec["placed_days_ago"]),
             delivery_method=spec["method"],
             delivery_address=spec["address"], delivery_postal_code=spec["postal"],
             status=spec["status"],
-            to_delivery_date_time=None if delivery_in is None else now + timedelta(days=delivery_in),
+            to_delivery_date_time=delivery_at,
             completed_date_time=(now - timedelta(days=2)) if delivered else None,
         )
 

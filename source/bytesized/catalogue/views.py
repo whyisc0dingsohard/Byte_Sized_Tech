@@ -3,7 +3,7 @@ from itertools import groupby
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import prefetch_related_objects
+from django.db.models import F, prefetch_related_objects
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -75,10 +75,21 @@ def cart(request):
 def orders(request):
     user_orders = (
         Order.objects.filter(buyer=request.user)
-        .select_related("product", "product__consignment")
-        .order_by("-order_at")
+        .select_related("product__consignment__inspection") #for the main photo
+        .order_by(F("to_delivery_date_time").asc(nulls_last=True)) #soonest delivery first, no date last
     )
-    return render(request, "catalogue/order.html", {"orders": user_orders})
+
+    def group_key(order): #pickups ignore the date, so they all share one group
+        if order.delivery_method == "pickup":
+            return (True, None)
+        return (False, order.to_delivery_date_time)
+
+    # One group per delivery date and time, pickups last: (is_pickup, date and time, [orders])
+    delivery_groups = [
+        (is_pickup, when, list(group))
+        for (is_pickup, when), group in groupby(sorted(user_orders, key=lambda o: group_key(o)[0]), key=group_key)
+    ]
+    return render(request, "catalogue/order.html", {"delivery_groups": delivery_groups})
 
 
 @login_required
@@ -198,6 +209,7 @@ def checkout_pay(request):
                         delivery_postal_code=form.cleaned_data[
                             "delivery_postal_code"
                         ],
+                        to_delivery_date_time=form.cleaned_data["delivery_date_time"],
                     )
                     product.consignment.product_paid() #updates status of product
                 user_cart.products.remove(*locked_products)

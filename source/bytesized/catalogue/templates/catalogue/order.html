@@ -5,20 +5,23 @@
 {% block content %}
     <h1>My Orders</h1>
 
-    {% for order in orders %}
-        <article class="order-card">
-            <h2>{{ order.product }}</h2>
-            <p>Price paid: ${{ order.product.price|floatformat:2 }}</p>
-            <p>Status: {{ order.get_status_display }}</p>
-            <p>Order date: {{ order.order_at }}</p>
-            <p>Delivery date: {{ order.to_delivery_date_time|default:"NA" }}</p>
-            <p>Delivery method: {{ order.get_delivery_method_display }}</p>
-            <p>Delivery address: {{ order.delivery_address|default:"NA" }}</p>
-            <p>Delivery postal code: {{ order.delivery_postal_code|default:"NA" }}</p>
-            {% if order.status == "delivered" %}
-                <p>Delivered: {{ order.completed_date_time|default:"NA" }}</p>
-            {% endif %}
-        </article>
+    {% for is_pickup, delivery_date, orders in delivery_groups %}
+        <section class="order-group">
+            <h2 class="order-group__date">
+                {% if is_pickup %}Pick up in store{% else %}Delivery date: {{ delivery_date|date:"j M Y, g:i A"|default:"NA" }}{% endif %}
+            </h2>
+            {% for order in orders %}
+                <div class="order-item">
+                    {% if order.product.main_photo %}
+                        <img class="order-item__image" src="{{ order.product.main_photo.url }}" alt="{{ order.product }}">
+                    {% endif %}
+                    <div>
+                        <p class="order-item__price">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                        <p>Status: {{ order.get_status_display }}</p>
+                    </div>
+                </div>
+            {% endfor %}
+        </section>
     {% empty %}
         <p>You have no orders.</p>
     {% endfor %}
