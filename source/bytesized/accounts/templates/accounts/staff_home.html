@@ -19,7 +19,7 @@
             {% for consignment in to_inspect %}
                 <tr>
                     <td>{{ consignment.pk }}</td>
-                    <td>{{ consignment.brand }} {{ consignment.model_name }}</td>
+                    <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
                     <td>{{ consignment.seller.username}}</td>
                     <td>{{ consignment.handover_day }}</td>
                     <td>${{ consignment.agreed_price }}</td>

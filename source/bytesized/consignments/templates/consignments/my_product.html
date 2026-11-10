@@ -10,7 +10,7 @@
         <ul>
             {% for consignment in listed_consignments %}
                 <li>
-                    <h2>{{ consignment.brand }} {{ consignment.model_name }}</h2>
+                    <h2>{{ consignment.brand|upper }} {{ consignment.model_name }}</h2>
                     <p>Status: {{ consignment.get_status_display }}</p>
                 </li>
             {% endfor %}
@@ -24,7 +24,7 @@
         <ul>
             {% for consignment in consignments %}
                 <li>
-                    <h2>{{ consignment.brand }} {{ consignment.model_name }}</h2>
+                    <h2>{{ consignment.brand|upper }} {{ consignment.model_name }}</h2>
                     <p>Status: {{ consignment.get_status_display }}</p>
 
                     {% if consignment.status == "revised_price" %}

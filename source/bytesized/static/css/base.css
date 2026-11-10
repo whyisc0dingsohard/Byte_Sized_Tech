@@ -225,14 +225,113 @@ button:hover,
 
 /* -- Cards: one rule per page, so each can be restyled on its own -- */
 
-/* Catalogue page: one product */
+/* Catalogue page: a row of products per category that scrolls sideways */
+.product-section h2 {
+    margin: 1.5rem 0 0.5rem;
+}
+
+.product-row {
+    position: relative;
+}
+
+.product-row__track {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 0.25rem 0.1rem 0.75rem;
+}
+
+/* Round arrow buttons on the left and right edge of the row */
+.product-row__arrow {
+    position: absolute;
+    top: 80px;
+    z-index: 1;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.product-row__arrow--prev { left: -12px; }
+.product-row__arrow--next { right: -12px; }
+
+/* Catalogue page: one product (small, so many fit in a row) */
 .product-card {
+    flex: 0 0 180px;
+    scroll-snap-align: start;
+    position: relative; /* so the grade badge can sit on the card's corner */
     background: var(--surface);
     border: 1px solid var(--border);
-    border-top: 4px solid var(--brand);
     border-radius: var(--radius);
-    padding: 1rem 1.25rem;
-    margin-bottom: 1rem;
+    padding: 0.6rem;
+}
+
+.product-card p {
+    margin: 0.15rem 0;
+}
+
+.product-card__image {
+    display: block;
+    width: 100%;
+    height: 130px;
+    object-fit: contain;
+    background: #fff;
+}
+
+/* Condition grade: a coloured letter (A best). Sits on the card's corner; plain on the product page */
+.grade-badge {
+    display: inline-block;
+    width: 1.8rem;
+    height: 1.8rem;
+    line-height: 1.8rem;
+    text-align: center;
+    border-radius: 50%;
+    font-weight: bold;
+    color: #fff;
+}
+
+.product-card .grade-badge {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 1;
+}
+
+.grade-badge--A { background: var(--success); }
+.grade-badge--B { background: #b45309; }
+.grade-badge--C { background: var(--danger); }
+
+/* Biggest: title and price. Smallest: days left */
+.product-card__title {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.95rem;
+    font-weight: bold;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.product-card__price {
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: var(--brand-dark);
+}
+
+.product-card__meta {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.product-card__days {
+    font-size: 0.7rem;
+    color: var(--muted);
 }
 
 /* Cart page: one item in the cart */

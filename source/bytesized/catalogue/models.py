@@ -43,6 +43,17 @@ class Product(models.Model):
     def price(self):
         return self.consignment.agreed_price
 
+    @property
+    def days_left(self):
+        return max((self.expires_at - timezone.now()).days, 0)
+
+    @property
+    def main_photo(self):
+        """The inspection's main photo, or None if the item has no inspection."""
+        inspection = getattr(self.consignment, "inspection", None)
+        return inspection.main_photo if inspection else None
+
+
 
 class Cart(models.Model):
     user = models.OneToOneField(

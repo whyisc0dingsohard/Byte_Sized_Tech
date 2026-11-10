@@ -17,7 +17,7 @@
                     name="products"
                     value="{{ product.pk }}"
                 >
-                <h2>{{ product.consignment.brand }} {{ product.consignment.model_name }}</h2>
+                <h2>{{ product.consignment.brand|upper }} {{ product.consignment.model_name }}</h2>
                 <p>Price: ${{ product.price|floatformat:2 }}</p>
                 <button
                     type="submit"

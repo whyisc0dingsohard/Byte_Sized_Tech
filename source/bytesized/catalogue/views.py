@@ -17,7 +17,8 @@ def product_list(request):
             expires_at__gt=timezone.now(),
             consignment__status="listed",
         )
-        .select_related("consignment", "consignment__category") #grabs their consignment & category in one query
+        .select_related("consignment", "consignment__category", "consignment__inspection") #grabs their consignment & category in one query
+        .order_by("consignment__category__name", "-listed_at") #grouped by category, newest first
     )
     return render(request, "catalogue/home.html", {"products": products})
 
