@@ -898,6 +898,107 @@ span.cart-item__check {
     color: var(--muted);
 }
 
+/* My Orders: step strip (Paid, Packed, Delivering, Delivered). Each step is a dot with a line joining it
+   to the step before. The class on the list (order-steps--packed and so on) says how far the order has got:
+   steps up to and including it turn green, and the step it is on is bold */
+.order-item__info {
+    flex: 1;
+}
+
+.order-steps {
+    display: flex;
+    max-width: 420px;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Pick up in store orders only have two steps (Paid, Packed), so the strip is half as wide */
+.order-steps--pickup {
+    max-width: 210px;
+}
+
+.order-steps li {
+    position: relative;
+    flex: 1;
+    padding-top: 1.5rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.order-steps li::before { /* the dot */
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 1;
+    width: 1rem;
+    height: 1rem;
+    margin-left: -0.5rem;
+    border-radius: 50%;
+    background: var(--border);
+}
+
+.order-steps li::after { /* the line back to the previous dot */
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    left: -50%;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+}
+
+.order-steps li:first-child::after {
+    display: none;
+}
+
+/* Steps the order has reached (the first 1, 2, 3 or 4 steps) */
+:is(
+    .order-steps--paid li:nth-child(-n+1),
+    .order-steps--packed li:nth-child(-n+2),
+    .order-steps--delivering li:nth-child(-n+3),
+    .order-steps--delivered li:nth-child(-n+4)
+) {
+    color: var(--text);
+}
+
+:is(
+    .order-steps--paid li:nth-child(-n+1),
+    .order-steps--packed li:nth-child(-n+2),
+    .order-steps--delivering li:nth-child(-n+3),
+    .order-steps--delivered li:nth-child(-n+4)
+)::before,
+:is(
+    .order-steps--paid li:nth-child(-n+1),
+    .order-steps--packed li:nth-child(-n+2),
+    .order-steps--delivering li:nth-child(-n+3),
+    .order-steps--delivered li:nth-child(-n+4)
+)::after {
+    background: var(--brand);
+}
+
+/* The step the order is on now */
+:is(
+    .order-steps--paid li:nth-child(1),
+    .order-steps--packed li:nth-child(2),
+    .order-steps--delivering li:nth-child(3),
+    .order-steps--delivered li:nth-child(4)
+) {
+    font-weight: bold;
+    color: var(--brand-dark);
+}
+
+:is(
+    .order-steps--paid li:nth-child(1),
+    .order-steps--packed li:nth-child(2),
+    .order-steps--delivering li:nth-child(3),
+    .order-steps--delivered li:nth-child(4)
+)::before {
+    box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
 /* -- Forms (drawn by {{ form.as_p }}) -- */
 .content label {
     display: block;
