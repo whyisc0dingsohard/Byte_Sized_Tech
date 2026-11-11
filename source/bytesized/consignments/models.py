@@ -76,7 +76,7 @@ class Consignment(models.Model):
         ("listed", "Listed"),
         ("sold", "Sold"),
         ("paid", "Paid"),
-        ("return_to_owner", "Return to owner"),
+        ("return_to_owner", "Retrieve in store"),
         ("returned", "Returned"),
     ]
 

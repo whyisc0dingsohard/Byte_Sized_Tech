@@ -1,3 +1,5 @@
+from itertools import groupby
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -99,7 +101,7 @@ def quote(request, pk):
 def my_product(request):
     consignments = (
         request.user.consignments
-        .select_related("category", "inspection")
+        .select_related("category", "inspection", "product")
         .order_by("-id")
     )
 
@@ -123,20 +125,36 @@ def my_product(request):
                 messages.success(request, "Revised price accepted.")
             elif action == "retrieve":
                 consignment.decline_revised_price()
-                messages.success(request, "Product marked for return to owner.")
+                messages.success(request, "Product marked to be retrieved in store.")
             else:
                 messages.error(request, "Invalid product action.")
         except ValidationError as error:
             messages.error(request, str(error))
         return redirect("consignments:my_product")
 
+    # higher number = shown nearer the top; later stage of the selling flow ranks higher
+    stage_rank = {
+        "quoted": 0, "agreed": 1, "received": 2, "listed": 3, "sold": 4,
+        "paid": 5, "return_to_owner": 6, "returned": 7,
+        "revised_price": 99,  # always first, the seller needs to act on it
+    }
+    # same rank -> newest consignment first
+    sorted_consignments = sorted(
+        consignments,
+        key=lambda c: (stage_rank[c.status], c.created_at),
+        reverse=True,
+    )
+
+    # sorted list is already in status order, so groupby puts each status together
+    status_groups = [
+        (items[0].get_status_display(), items)
+        for items in (list(group) for _, group in groupby(sorted_consignments, key=lambda c: c.status))
+    ]
+
     return render(
         request,
         "consignments/my_product.html",
-        {
-            "listed_consignments": consignments.filter(status="listed"),
-            "consignments": consignments.exclude(status="listed"),
-        },
+        {"status_groups": status_groups},
     )
 
 

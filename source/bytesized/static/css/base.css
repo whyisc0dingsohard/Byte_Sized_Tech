@@ -539,6 +539,81 @@ button:hover,
     color: var(--brand-dark);
 }
 
+/* My Products page: one card per product, same look as the My Orders card */
+.my-product {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--ink);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.my-product__title {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+}
+
+/* Photo (or the "after inspection" note) on the left, details on the right */
+.my-product__body {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.my-product__body p {
+    margin: 0.15rem 0;
+}
+
+.my-product__image {
+    width: 90px;
+    height: 90px;
+    object-fit: contain;
+    background: #fff;
+}
+
+.my-product__no-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 90px;
+    height: 90px;
+    padding: 0.25rem;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.7rem;
+    text-align: center;
+}
+
+.my-product__details {
+    flex: 1;
+}
+
+/* Buttons stacked on the right-hand side of the card */
+.my-product__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.my-product__name {
+    margin: 0 0 0.25rem;
+    font-size: 1rem;
+}
+
+.my-product__agreed {
+    font-weight: bold;
+    color: var(--brand-dark);
+}
+
+.my-product__revised {
+    font-weight: bold;
+    color: var(--danger);
+}
+
 /* -- Forms (drawn by {{ form.as_p }}) -- */
 .content label {
     display: block;

@@ -56,6 +56,10 @@ class Product(models.Model):
         return max((self.expires_at - timezone.now()).days, 0)
 
     @property
+    def days_listed(self):
+        return (timezone.now() - self.listed_at).days
+
+    @property
     def main_photo(self):
         """The inspection's main photo, or None if the item has no inspection."""
         inspection = getattr(self.consignment, "inspection", None)
