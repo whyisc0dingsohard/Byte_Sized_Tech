@@ -709,6 +709,11 @@ span.cart-item__check {
     border-top: 1px solid var(--border);
 }
 
+/* The first row has no title above it on the history pages, so no line is needed there */
+.my-product__body:first-child {
+    border-top: 0;
+}
+
 .my-product__body p {
     margin: 0.15rem 0;
 }
@@ -846,6 +851,49 @@ span.cart-item__check {
 .button--danger:hover {
     background: #991b1b;
     border-color: #991b1b;
+}
+
+/* View History: the Buy History and Sell History tabs (each is a link to its own page) */
+.history-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid var(--border);
+}
+
+.history-tabs a {
+    margin-bottom: -2px; /* sits on top of the line above */
+    padding: 0.6rem 1.2rem;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.history-tabs a:hover {
+    color: var(--brand-dark);
+}
+
+.history-tabs a.is-active {
+    border-bottom-color: var(--brand);
+    color: var(--brand-dark);
+}
+
+/* A button that cannot be used (for example a closed return window) */
+button:disabled,
+button:disabled:hover {
+    background: #e5e7eb;
+    border-color: #e5e7eb;
+    color: #6b7280;
+    cursor: not-allowed;
+}
+
+/* Small grey line under a button, for example the date a window closes */
+.history-note {
+    margin-top: -0.3rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
 }
 
 /* Relist page: the product on top, then the new price form */

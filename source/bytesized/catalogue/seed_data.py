@@ -276,3 +276,58 @@ for number, (serial, category, brand, model, specs, new_price, grade, note) in e
         "suggested": f"{agreed + 10}.00", "agreed": f"{agreed}.00",
         "inspection": {"grade": grade, "notes": note},
     })
+
+
+# ---- history demo: completed purchases for jason (return and warranty windows open or closed)
+# and completed sales by jason. "photos_from" reuses the photos of an existing demo product. ----
+def delivered_to(buyer, days_ago):
+    # a pickup order handed over days_ago days ago
+    return {"buyer": buyer, "method": "pickup", "status": "delivered", "address": "", "postal": "",
+            "placed_days_ago": days_ago + 1, "delivery_in_days": None, "delivered_days_ago": days_ago}
+
+
+ITEMS += [
+    # bought by jason, delivered 2 days ago: grade A, return window and warranty both open
+    {"serial": "demo-041", "seller": "wei_ming", "category": "PC Case",
+     "brand": "corsair", "model": "frame 4000d rs argb mid-tower",
+     "specs": {"case_type": "Mid tower", "motherboard_support": "ATX",
+               "side_panel": "Tempered glass", "colour": "Black"},
+     "cond": GOOD, "handover": "drop_off", "slot": "10:00-12:00", "status": "paid",
+     "suggested": "100.00", "agreed": "95.00",
+     "inspection": {"grade": "A", "notes": "Clean, all fans included.", "photos_from": "demo-022"},
+     "order": delivered_to("jason", 2)},
+    # bought by jason, delivered 20 days ago: grade B, return window closed but warranty still open
+    {"serial": "demo-042", "seller": "priya", "category": "CPU Cooler",
+     "brand": "corsair", "model": "nautilus 240 rs",
+     "specs": {"cooler_type": "AIO liquid", "size_mm": 240, "lighting": "ARGB"},
+     "cond": FAIR, "handover": "drop_off", "slot": "12:00-14:00", "status": "paid",
+     "suggested": "80.00", "agreed": "75.00",
+     "inspection": {"grade": "B", "notes": "Small scratch on the cap.", "photos_from": "demo-034"},
+     "order": delivered_to("jason", 20)},
+    # bought by jason, delivered 200 days ago: grade C, both windows closed
+    {"serial": "demo-043", "seller": "aisha", "category": "Graphics Card",
+     "brand": "sapphire", "model": "pulse radeon rx 570 8gb",
+     "specs": {"chipset_maker": "AMD", "vram_gb": 8, "memory_type": "GDDR5"},
+     "cond": WORN, "handover": "drop_off", "slot": "14:00-16:00", "status": "paid",
+     "suggested": "60.00", "agreed": "55.00",
+     "inspection": {"grade": "C", "notes": "Older card, runs warm.", "photos_from": "demo-037"},
+     "order": delivered_to("jason", 200)},
+    # sold by jason: the buyer has paid and it is being packed
+    {"serial": "demo-044", "seller": "jason", "category": "Motherboard",
+     "brand": "asus", "model": "prime b850m-k",
+     "specs": {"socket": "AM5", "chipset": "B850", "form_factor": "Micro-ATX", "memory_type": "DDR5"},
+     "cond": GOOD, "handover": "drop_off", "slot": "16:00-18:00", "status": "sold",
+     "suggested": "150.00", "agreed": "140.00",
+     "inspection": {"grade": "A", "notes": "Barely used.", "photos_from": "demo-040"},
+     "order": {"buyer": "aisha", "method": "delivery", "status": "packed",
+               "address": "88 Demo Street #02-02", "postal": "234567",
+               "placed_days_ago": 1, "delivery_in_days": 2}},
+    # sold by jason: delivered 10 days ago and paid out
+    {"serial": "demo-045", "seller": "jason", "category": "Internal Storage",
+     "brand": "corsair", "model": "mp600 pro xt 1tb",
+     "specs": {"capacity_gb": 1000, "drive_type": "SSD", "interface": "NVMe", "form_factor": "M.2 2280"},
+     "cond": GOOD, "handover": "drop_off", "slot": "08:00-10:00", "status": "paid",
+     "suggested": "130.00", "agreed": "120.00",
+     "inspection": {"grade": "A", "notes": "SMART health 96 percent.", "photos_from": "demo-032"},
+     "order": delivered_to("priya", 10)},
+]

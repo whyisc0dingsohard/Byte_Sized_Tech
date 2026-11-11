@@ -53,6 +53,8 @@
                {% if request.resolver_match.view_name == 'catalogue:orders' %}class="active"{% endif %}>My Orders</a>
             <a href="{% url 'consignments:my_product' %}"
                {% if request.resolver_match.app_name == 'consignments' %}class="active"{% endif %}>My Products</a>
+            <a href="{% url 'catalogue:history' %}"
+               {% if 'history' in request.resolver_match.view_name %}class="active"{% endif %}>View History</a>
         </nav>
 
         <main class="content">

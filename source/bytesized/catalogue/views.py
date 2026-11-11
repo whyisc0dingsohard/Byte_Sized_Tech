@@ -175,6 +175,32 @@ def cart(request):
     )
 
 
+def delivered_purchases(user):
+    return ( 
+        Order.objects.filter(buyer=user, status="delivered")
+        .select_related("product__consignment__inspection")
+        .order_by("-completed_date_time")
+    )
+
+
+def completed_sales(user):
+    return ( 
+        Consignment.objects.filter(seller=user, status__in=("sold", "paid"))
+        .select_related("inspection", "product__order")
+        .order_by("-product__order__order_at")
+    )
+
+
+@login_required
+def buy_history(request):
+    return render(request, "catalogue/buy_history.html", {"bought": delivered_purchases(request.user)})
+
+
+@login_required
+def sell_history(request):
+    return render(request, "catalogue/sell_history.html", {"sold": completed_sales(request.user)})
+
+
 @login_required
 def orders(request):
     user_orders = (
