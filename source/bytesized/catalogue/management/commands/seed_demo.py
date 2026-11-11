@@ -286,7 +286,8 @@ class Command(BaseCommand):
             delivery_address=spec["address"], delivery_postal_code=spec["postal"],
             status=spec["status"],
             to_delivery_date_time=delivery_at,
-            completed_date_time=(now - timedelta(days=2)) if delivered else None,
+            completed_date_time=(now - timedelta(days=spec.get("delivered_days_ago", 2))) if delivered else None,
+            **Order.purchase_terms(consignment.product),
         )
 
     def make_inspection(self, index, consignment, spec):
@@ -299,7 +300,8 @@ class Command(BaseCommand):
             condition_answers={**consignment.condition_answers, **spec.get("cond_changes", {})},
             revised_price=revised, grade=spec["grade"], notes=spec.get("notes", ""),
         )
-        real_photos = self.real_photos(consignment.serial_number)
+        photo_folder = spec.get("photos_from", consignment.serial_number) #some demo items reuse another product's photos
+        real_photos = self.real_photos(photo_folder)
         if not real_photos:
             raise CommandError(
                 f"{consignment.serial_number}: no photos in media/products/{consignment.serial_number}/. "
@@ -307,7 +309,7 @@ class Command(BaseCommand):
             )
         # Photo 1 is the main photo, the rest are the other photos. The fields point at the
         # files already in media/products (no copy), so media/consignment stays empty.
-        folder = f"products/{consignment.serial_number}"
+        folder = f"products/{photo_folder}"
         inspection.main_photo.name = f"{folder}/{real_photos[0].name}"
         inspection.save()
         for photo in real_photos[1:]:

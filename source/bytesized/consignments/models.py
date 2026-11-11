@@ -35,6 +35,9 @@ class PricingSetting(models.Model): #a one row table that stores the pricing set
     )
     storage_fee_per_week = models.PositiveIntegerField(default=5)
     return_days = models.PositiveIntegerField(default=7)
+    warranty_days_a = models.PositiveIntegerField(default=180) #warranty length by inspection grade (6 months, 3 months, 30 days)
+    warranty_days_b = models.PositiveIntegerField(default=90)
+    warranty_days_c = models.PositiveIntegerField(default=30)
     decision_days = models.PositiveIntegerField(default=30) #days a seller has to decide on an expired listing
 
     def save(self, *args, **kwargs):
@@ -45,6 +48,9 @@ class PricingSetting(models.Model): #a one row table that stores the pricing set
     def get(cls):
         setting, _ = cls.objects.get_or_create(pk=1)   # creates it with the defaults if missing
         return setting
+
+    def warranty_days_for(self, grade):
+        return {"A": self.warranty_days_a, "B": self.warranty_days_b, "C": self.warranty_days_c}[grade]
 
 
 class Consignment(models.Model):
@@ -233,6 +239,14 @@ class Consignment(models.Model):
             self.product.listed_at = now #the days listed count starts again
             self.product.expires_at = now + timedelta(days=PricingSetting.get().listing_days)
             self.product.save(update_fields=["listed_at", "expires_at"])
+
+    @property
+    def commission_amount(self):
+        return (self.agreed_price * self.commission_rate).quantize(Decimal("0.01"))
+
+    @property
+    def seller_payout(self):
+        return self.agreed_price - self.commission_amount
 
     @property
     def early_withdrawal_penalty(self):

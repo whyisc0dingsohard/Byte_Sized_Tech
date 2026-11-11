@@ -77,8 +77,8 @@
         <div class="tab-panel" id="tab-warranty" hidden>
             <ul>
                 <li>Every item is inspected and graded by our team before it is listed. The grade shown is its condition at inspection.</li>
-                <li>Returns: you can return an item within 7 days of delivery if it does not match its listing (grade, specifications or photos).</li>
-                <li>Warranty: items carry a 30-day warranty against faults that were not present at inspection.</li>
+                <li>Returns: you can return an item within {{ return_days }} day{{ return_days|pluralize }} of delivery if it does not match its listing (grade, specifications or photos).</li>
+                <li>Warranty: this grade {{ consignment.inspection.grade }} item carries a {{ warranty_days }}-day warranty against faults that were not present at inspection.</li>
                 <li>The warranty does not cover physical damage, misuse or changes made after delivery.</li>
                 <li>Refunds are made to the original payment method once the returned item has been checked.</li>
             </ul>

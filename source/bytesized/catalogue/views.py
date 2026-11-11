@@ -14,7 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .forms import CheckoutForm
-from consignments.models import Consignment
+from consignments.models import Consignment, PricingSetting
 
 from .models import Cart, Order, Product
 
@@ -136,6 +136,7 @@ def product_detail(request, pk):
         for name, value in consignment.specs_answers.items()
     ]
     available = product.is_available
+    setting = PricingSetting.get()
 
     # Back link goes to the page the user came from; falls back to the catalogue
     back_url = request.META.get("HTTP_REFERER", "")
@@ -155,6 +156,8 @@ def product_detail(request, pk):
             "specs": specs,
             "available": available,
             "back_url": back_url,
+            "return_days": setting.return_days, #the terms in force today, shown on the Warranty tab
+            "warranty_days": setting.warranty_days_for(consignment.inspection.grade),
         },
     )
 
@@ -313,6 +316,7 @@ def checkout_pay(request):
                             "delivery_postal_code"
                         ],
                         to_delivery_date_time=form.cleaned_data["delivery_date_time"],
+                        **Order.purchase_terms(product), #return days and warranty
                     )
                     product.consignment.product_paid() #updates status of product
                 user_cart.products.remove(*locked_products)
