@@ -34,6 +34,10 @@
                                 <p class="my-product__revised">Listing expired. {{ consignment.decision_days_left }} day{{ consignment.decision_days_left|pluralize }} left to decide.</p>
                             {% endif %}
 
+                            {% if consignment.withdrawal_penalty %}
+                                <p class="my-product__revised">Early withdrawal penalty: ${{ consignment.withdrawal_penalty|floatformat:2 }}</p>
+                            {% endif %}
+
                             {% if consignment.status == "listed" %}
                                 <p>Listed for {{ consignment.product.days_listed }} day{{ consignment.product.days_listed|pluralize }}</p>
                             {% endif %}
@@ -60,6 +64,9 @@
                             {% endif %}
                             {% if consignment.status == "quoted" %}
                                 <a class="btn" href="{% url 'consignments:quote' consignment.pk %}">Resume quote</a>
+                            {% endif %}
+                            {% if consignment.status == "listed" %}
+                                <a class="btn" href="{% url 'consignments:withdraw' consignment.pk %}">Withdraw product early</a>
                             {% endif %}
                             {% if consignment.product %}
                                 <a class="btn" href="{% url 'catalogue:product_detail' consignment.product.pk %}">View product</a>

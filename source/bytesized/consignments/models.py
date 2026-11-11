@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import (
@@ -125,6 +126,9 @@ class Consignment(models.Model):
         choices=STATUS_CHOICES,
         default="quoted",
     )
+    withdrawal_penalty = models.DecimalField( #set when the seller withdraws a listed item early
+        max_digits=10, decimal_places=2, blank=True, null=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     received_at = models.DateTimeField(null=True, blank=True)
 
@@ -229,6 +233,22 @@ class Consignment(models.Model):
             self.product.listed_at = now #the days listed count starts again
             self.product.expires_at = now + timedelta(days=PricingSetting.get().listing_days)
             self.product.save(update_fields=["listed_at", "expires_at"])
+
+    @property
+    def early_withdrawal_penalty(self):
+        # the cost of withdrawing early: the early withdrawal fee rate applied to the agreed price
+        fee_rate = Decimal(str(PricingSetting.get().early_withdrawal_fee))
+        return (self.agreed_price * fee_rate).quantize(Decimal("0.01"))
+
+    def withdraw_early(self):
+        # the seller takes a listed item off sale before it sells and accepts the penalty
+        withdrawn = Consignment.objects.filter( #only if it is still on sale, so a buyer who pays first wins
+            pk=self.pk,
+            status="listed",
+            product__expires_at__gt=timezone.now(),
+        ).update(status="retrieve_in_store", withdrawal_penalty=self.early_withdrawal_penalty)
+        if not withdrawn:
+            raise ValidationError("item is not on sale any more")
 
     def product_paid(self):
         self.status = "sold"

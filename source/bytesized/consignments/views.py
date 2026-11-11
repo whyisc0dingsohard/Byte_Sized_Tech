@@ -11,7 +11,7 @@ from catalogue.models import Category
 from ml.predictor import predict_price
 
 from .forms import InspectionForm, QuoteForm, RelistForm, SellForm
-from .models import Consignment
+from .models import Consignment, PricingSetting
 
 @login_required
 def sell(request):
@@ -184,6 +184,35 @@ def relist(request, pk):
         return redirect("consignments:my_product")
 
     return render(request, "consignments/relist.html", {"consignment": consignment, "form": form})
+
+
+@login_required
+def withdraw(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, seller=request.user)
+    if consignment.status != "listed":
+        messages.error(request, "Only listed products can be withdrawn early.")
+        return redirect("consignments:my_product")
+
+    if request.method == "POST": #the "Agree to withdraw and pay a penalty" button
+        try:
+            consignment.withdraw_early()
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+        else:
+            messages.success(request, "Product withdrawn. You can retrieve it in store.")
+        return redirect("consignments:my_product")
+
+    setting = PricingSetting.get()
+    return render(
+        request,
+        "consignments/withdraw.html",
+        {
+            "consignment": consignment,
+            "penalty": consignment.early_withdrawal_penalty,
+            "penalty_percent": setting.early_withdrawal_fee * 100,
+            "listing_days": setting.listing_days,
+        },
+    )
 
 
 @staff_required
