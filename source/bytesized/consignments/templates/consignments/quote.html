@@ -5,68 +5,68 @@
 {% block content %}
     <h1>Your quote</h1>
 
-    <h2>Submitted item</h2>
-    <dl>
-        <dt>Category</dt>
-        <dd>{{ consignment.category }}</dd>
-        <dt>Brand</dt>
-        <dd>{{ consignment.brand|upper }}</dd>
-        <dt>Model</dt>
-        <dd>{{ consignment.model_name }}</dd>
-        <dt>Serial number</dt>
-        <dd>{{ consignment.serial_number }}</dd>
-        <dt>Specifications</dt>
-        <dd>
-            <dl>
-                {% for name, value in consignment.specs_answers.items %}
-                    <dt>{{ name|title }}</dt>
-                    <dd>{{ value }}</dd>
-                {% endfor %}
+    <section class="quote-card">
+        <h2 class="quote-card__title">Submitted item</h2>
+        <dl class="quote-list">
+            <dt>Category</dt><dd>{{ consignment.category }}</dd>
+            <dt>Brand</dt><dd>{{ consignment.brand|upper }}</dd>
+            <dt>Model</dt><dd>{{ consignment.model_name }}</dd>
+            <dt>Serial number</dt><dd>{{ consignment.serial_number|default:"-" }}</dd>
+            <dt>Handover</dt>
+            <dd>{{ consignment.get_handover_method_display }} on {{ consignment.handover_day }} ({{ consignment.get_handover_timeslot_display }})</dd>
+            {% if consignment.pickup_address %}
+                <dt>Pickup address</dt><dd>{{ consignment.pickup_address }}</dd>
+            {% endif %}
+        </dl>
+
+        <h3 class="quote-card__subtitle">Specifications</h3>
+        <dl class="quote-list">
+            {% for name, value in specs %}
+                <dt>{{ name }}</dt><dd>{{ value }}</dd>
+            {% endfor %}
+        </dl>
+
+        <h3 class="quote-card__subtitle">Condition</h3>
+        <dl class="quote-list">
+            {% for name, value in conditions %}
+                <dt>{{ name }}</dt><dd>{{ value }}</dd>
+            {% endfor %}
+        </dl>
+    </section>
+
+    <section class="quote-card quote-card--price">
+        <h2 class="quote-card__title">Price</h2>
+        <dl class="quote-list">
+            <dt>Suggested price</dt><dd>${{ consignment.suggested_price|floatformat:2 }}</dd>
+            <dt>Commission rate</dt><dd>{{ commission_percentage|floatformat:2 }}%</dd>
+        </dl>
+
+        {% if form %}
+            <form method="post">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <p class="quote-payout">
+                    You would receive:
+                    $<span id="seller-payout">{{ seller_payout|floatformat:2 }}</span>
+                </p>
+                <button type="submit">Agree</button>
+            </form>
+            <script>
+                const price = document.getElementById("id_agreed_price"); // updates the payout when the agreed price input changes
+                const payout = document.getElementById("seller-payout");
+                const commissionRate = Number("{{ consignment.commission_rate }}");
+                const updatePayout = () => {
+                    const agreedPrice = Number(price.value) || 0;
+                    payout.textContent = (agreedPrice * (1 - commissionRate)).toFixed(2);
+                };
+                price.addEventListener("input", updatePayout);
+                updatePayout();
+            </script>
+        {% else %}
+            <dl class="quote-list">
+                <dt>Agreed price</dt><dd>${{ consignment.agreed_price|floatformat:2 }}</dd>
             </dl>
-        </dd>
-        <dt>Condition</dt>
-        <dd>
-            <dl>
-                {% for name, value in consignment.condition_answers.items %}
-                    <dt>{{ name|title }}</dt>
-                    <dd>{{ value|title }}</dd>
-                {% endfor %}
-            </dl>
-        </dd>
-        <dt>Handover</dt>
-        <dd>{{ consignment.get_handover_method_display }} on {{ consignment.handover_day }} ({{ consignment.get_handover_timeslot_display }})</dd>
-        {% if consignment.pickup_address %}
-            <dt>Pickup address</dt>
-            <dd>{{ consignment.pickup_address }}</dd>
+            <p class="quote-payout">You will receive: ${{ seller_payout|floatformat:2 }}</p>
         {% endif %}
-    </dl>
-
-    <p>Suggested price: ${{ consignment.suggested_price|floatformat:2 }}</p>
-    <p>Commission rate: {{ commission_percentage|floatformat:2 }}%</p>
-
-    {% if form %}
-        <form method="post">
-            {% csrf_token %}
-            {{ form.as_p }}
-            <p>
-                You would receive:
-                $<span id="seller-payout">{{ seller_payout|floatformat:2 }}</span>
-            </p>
-            <button type="submit">Agree</button>
-        </form>
-        <script>
-            const price = document.getElementById("id_agreed_price"); // updates the payout when the agreed price input changes
-            const payout = document.getElementById("seller-payout");
-            const commissionRate = Number("{{ consignment.commission_rate }}");
-            const updatePayout = () => {
-                const agreedPrice = Number(price.value) || 0;
-                payout.textContent = (agreedPrice * (1 - commissionRate)).toFixed(2);
-            };
-            price.addEventListener("input", updatePayout);
-            updatePayout();
-        </script>
-    {% else %}
-        <p>Agreed price: ${{ consignment.agreed_price|floatformat:2 }}</p>
-        <p>You will receive: ${{ seller_payout|floatformat:2 }}</p>
-    {% endif %}
+    </section>
 {% endblock %}

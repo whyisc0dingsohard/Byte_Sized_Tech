@@ -55,6 +55,14 @@ def sell(request):
     )
 
 
+def readable_answers(answers):
+    # convert snake_case to capitalized words for display
+    return [
+        (name.replace("_", " ").capitalize(), str(value).replace("_", " ").capitalize())
+        for name, value in answers.items()
+    ]
+
+
 @login_required
 def quote(request, pk):
     consignment = get_object_or_404(
@@ -85,6 +93,8 @@ def quote(request, pk):
         "consignments/quote.html",
         {
             "consignment": consignment,
+            "specs": readable_answers(consignment.specs_answers),
+            "conditions": readable_answers(consignment.condition_answers),
             "form": form if consignment.status == "quoted" else None,
             "seller_payout": (
                 payout_price

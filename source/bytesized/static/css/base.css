@@ -614,6 +614,56 @@ button:hover,
     color: var(--danger);
 }
 
+/* Quote page: item details card and price card */
+.quote-card {
+    max-width: 640px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--ink);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.quote-card--price {
+    border-left-color: var(--brand);
+}
+
+.quote-card__title {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+}
+
+.quote-card__subtitle {
+    margin: 1rem 0 0.25rem;
+    font-size: 0.95rem;
+    color: var(--muted);
+}
+
+/* Label on the left, value on the right, a thin line between rows */
+.quote-list {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    margin: 0;
+}
+
+.quote-list dt,
+.quote-list dd {
+    margin: 0;
+    padding: 0.4rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.quote-list dt {
+    color: var(--muted);
+}
+
+.quote-payout {
+    font-size: 1.1rem;
+    font-weight: bold;
+    color: var(--brand-dark);
+}
+
 /* -- Forms (drawn by {{ form.as_p }}) -- */
 .content label {
     display: block;
