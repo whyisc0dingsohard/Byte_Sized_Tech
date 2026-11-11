@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from accounts.decorators import staff_required
 
-from .forms import CheckoutForm
+from .forms import CheckoutForm, ReturnRequestForm
 from consignments.models import Consignment, PricingSetting
 
 from .models import Cart, Order, Product
@@ -180,7 +180,7 @@ def cart(request):
 def delivered_purchases(user):
     return ( 
         Order.objects.filter(buyer=user, status="delivered")
-        .select_related("product__consignment__inspection")
+        .select_related("product__consignment__inspection", "return_request")
         .order_by("-completed_date_time")
     )
 
@@ -196,6 +196,25 @@ def completed_sales(user):
 @login_required
 def buy_history(request):
     return render(request, "catalogue/buy_history.html", {"bought": delivered_purchases(request.user)})
+
+
+@login_required
+def return_request(request, pk):
+    order = get_object_or_404(Order, pk=pk, buyer=request.user)
+    if not order.in_return_window:
+        messages.error(request, "The return window for this order has closed.")
+        return redirect("catalogue:history")
+    if hasattr(order, "return_request"):
+        messages.info(request, "You have already requested a return for this order.")
+        return redirect("catalogue:history")
+
+    form = ReturnRequestForm(request.POST or None, order=order)
+    if request.method == "POST" and form.is_valid():
+        form.instance.order = order
+        form.save()
+        messages.success(request, "Return requested. We will arrange the collection with you.")
+        return redirect("catalogue:history")
+    return render(request, "catalogue/return_request.html", {"order": order, "form": form})
 
 
 @login_required

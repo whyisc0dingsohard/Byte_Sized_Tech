@@ -76,6 +76,8 @@ button,
     font-size: 0.9rem;
     font-weight: bold;
     text-decoration: none;
+    text-align: center; /* centres the words, also when a button is stretched wider than its text */
+    display: inline-block; /* so a link styled as a button centres its words like a <button> does */
     cursor: pointer;
 }
 
@@ -1068,6 +1070,48 @@ button:disabled:hover {
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     font: inherit;
+}
+
+/* Return reason and return method: each radio shows as a whole button to toggle, the chosen one filled in. The circle
+   is hidden but still there, so the keyboard and screen readers work as usual */
+#id_reason,
+#id_return_method {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+#id_reason label,
+#id_return_method label {
+    position: relative;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--brand);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--brand);
+    font-size: 0.9rem;
+    text-align: center;
+    cursor: pointer;
+}
+
+#id_reason input,
+#id_return_method input {
+    position: absolute;
+    opacity: 0;
+}
+
+#id_reason label:has(input:checked),
+#id_return_method label:has(input:checked) {
+    background: var(--brand);
+    color: white;
+}
+
+#id_reason label:has(input:focus-visible),
+#id_return_method label:has(input:focus-visible) {
+    outline: 2px solid var(--brand-dark);
+    outline-offset: 2px;
 }
 
 /* -- Table (staff home page only) -- */

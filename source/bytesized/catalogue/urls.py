@@ -13,6 +13,7 @@ urlpatterns = [
     path("cart/", views.cart, name="cart"),
     path("orders/", views.orders, name="orders"),
     path("history/", views.buy_history, name="history"),
+    path("history/<int:pk>/return/", views.return_request, name="return_request"),
     path("history/sell/", views.sell_history, name="sell_history"),
     path("cart/add/<int:pk>/", views.add_to_cart, name="add_to_cart"),
     path("cart/remove/<int:pk>/", views.remove_from_cart, name="remove_from_cart"),

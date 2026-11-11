@@ -192,3 +192,35 @@ class Order(models.Model):
     def in_warranty_window(self):
         ends = self.warranty_window_ends
         return ends is not None and timezone.now() < ends
+
+
+class ReturnRequest(models.Model):
+    REASON_CHOICES = [
+        ("not_as_described", "Item not as described"),
+        ("faulty", "Faulty or not working"),
+        ("changed_mind", "Changed my mind"),
+        ("other", "Other"),
+    ]
+    STATUS_CHOICES = [
+        ("arranging", "Arranging collection date / delivery to store"),
+        ("collected", "Collected"),
+        ("paid", "Refunded"),
+    ]
+    METHOD_CHOICES = [
+        ("pickup", "Pick up at my address"),
+        ("dropoff", "I will drop it off at the store"),
+    ]
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="return_request",
+    )
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    details = models.TextField(blank=True) #required when the reason is "other"
+    return_method = models.CharField(max_length=7, choices=METHOD_CHOICES, default="dropoff")
+    scheduled_return_date = models.DateField(null=True, blank=True) #only for pickup, the day we collect
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="arranging")
+    requested_at = models.DateTimeField(default=timezone.now)
+    collected_at = models.DateTimeField(null=True, blank=True) #the "returned on" date, set when collected
+    refunded_at = models.DateTimeField(null=True, blank=True) #set when paid

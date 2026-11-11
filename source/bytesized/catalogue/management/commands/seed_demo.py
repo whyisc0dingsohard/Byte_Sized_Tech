@@ -19,6 +19,9 @@ What this demo covers (current capabilities):
   * four orders, one for each order status (paid, packed, delivering, delivered),
     made by buyers with delivery and pickup, behind the sold and paid products;
     each buyer sees theirs on the My Orders page
+  * three return requests on jason's delivered orders so Buy History shows each stage:
+    pickup being arranged, dropped off and collected, refunded. aisha's delivered order
+    (demo-016) has an open return window, so she can lodge a return herself
 
 WHAT IS STILL MISSING (not built yet, so not demoed):
   * staff pages that move an order along (packed -> delivering -> delivered) and set
@@ -51,7 +54,7 @@ from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
 from catalogue.forms import SLOT_STARTS
-from catalogue.models import Cart, Category, Order, Product
+from catalogue.models import Cart, Category, Order, Product, ReturnRequest
 from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
@@ -130,6 +133,20 @@ CUSTOMERS = [
 
 from catalogue.seed_data import ITEMS  # noqa: E402  (the demo product list)
 
+# Return requests on delivered orders, one for each way a return can look on Buy History.
+# requested / scheduled (pickup day) / collected / refunded: days after delivery (None = not yet).
+RETURNS = {
+    # jason, delivered 2 days ago: pickup at his address booked for 3 days from now (5 days after delivery), still arranging
+    "demo-041": {"reason": "faulty", "details": "Fan rattles at full speed.", "method": "pickup",
+                 "requested": 1, "scheduled": 5, "collected": None, "refunded": None},
+    # jason, delivered 20 days ago: dropped off at the store and collected, refund not paid yet
+    "demo-042": {"reason": "not_as_described", "details": "", "method": "dropoff",
+                 "requested": 2, "scheduled": None, "collected": 4, "refunded": None},
+    # jason, delivered 200 days ago: picked up from his address and refunded
+    "demo-043": {"reason": "changed_mind", "details": "", "method": "pickup",
+                 "requested": 1, "scheduled": 3, "collected": 3, "refunded": 5},
+}
+
 # ------------------------------------------------------------------ command
 class Command(BaseCommand):
     help = "Create demo customers and consignments at every stage. Safe to run more than once."
@@ -145,6 +162,7 @@ class Command(BaseCommand):
             self.seed_item(index, item, users, commission)
 
         self.seed_carts(users)
+        self.seed_returns()
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
         for status, label in Consignment.STATUS_CHOICES:
@@ -200,6 +218,28 @@ class Command(BaseCommand):
             cart, _ = Cart.objects.get_or_create(user=users[username])
             cart.products.add(*products)  # adding twice does nothing, so this is safe to re-run
             self.stdout.write(f"cart ready: {username} ({cart.products.count()} items)")
+
+    # ---- returns -------------------------------------------------------
+    def seed_returns(self):
+        for serial, spec in RETURNS.items():
+            order = Order.objects.filter(product__consignment__serial_number=serial, status="delivered").first()
+            if order is None or hasattr(order, "return_request"):  # missing order, or already seeded
+                continue
+            delivered = order.completed_date_time
+            collected = spec["collected"]
+            refunded = spec["refunded"]
+            ReturnRequest.objects.create(
+                order=order, reason=spec["reason"], details=spec["details"], return_method=spec["method"],
+                scheduled_return_date=(
+                    timezone.localtime(delivered).date() + timedelta(days=spec["scheduled"])
+                    if spec["scheduled"] else None
+                ),
+                status="paid" if refunded else "collected" if collected else "arranging",
+                requested_at=delivered + timedelta(days=spec["requested"]),
+                collected_at=delivered + timedelta(days=collected) if collected else None,
+                refunded_at=delivered + timedelta(days=refunded) if refunded else None,
+            )
+            self.stdout.write(f"created return: {serial}")
 
     # ---- consignments --------------------------------------------------
     def seed_item(self, index, item, users, commission):
