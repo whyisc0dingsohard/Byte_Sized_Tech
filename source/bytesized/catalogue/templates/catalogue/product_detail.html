@@ -3,7 +3,7 @@
 {% block title %}{{ consignment.brand|upper }} {{ consignment.model_name|title }}{% endblock %}
 
 {% block content %}
-    <p><a href="{% url 'catalogue:home' %}">&larr; Back to catalogue</a></p>
+    <a class="back-link" href="{{ back_url }}">&larr; Back</a>
 
     <div class="product-detail">
         <div class="gallery">

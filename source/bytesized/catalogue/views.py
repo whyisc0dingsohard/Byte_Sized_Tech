@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import F, prefetch_related_objects
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -46,6 +47,15 @@ def product_detail(request, pk):
         for name, value in consignment.specs_answers.items()
     ]
     available = consignment.status == "listed" and product.expires_at > timezone.now()
+
+    # Back link goes to the page the user came from; falls back to the catalogue
+    back_url = request.META.get("HTTP_REFERER", "")
+    if (
+        not url_has_allowed_host_and_scheme(back_url, allowed_hosts={request.get_host()})
+        or back_url.split("?")[0].endswith(request.path)  # came from this same page
+    ):
+        back_url = reverse("catalogue:home")
+
     return render(
         request,
         "catalogue/product_detail.html",
@@ -55,6 +65,7 @@ def product_detail(request, pk):
             "photos": product.photos,
             "specs": specs,
             "available": available,
+            "back_url": back_url,
         },
     )
 

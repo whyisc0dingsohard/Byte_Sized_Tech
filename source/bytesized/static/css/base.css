@@ -772,6 +772,24 @@ button:hover,
     border-color: var(--brand);
 }
 
+/* Back button above the product */
+.back-link {
+    display: inline-block;
+    margin-bottom: 1rem;
+    padding: 0.4rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--brand-dark);
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+}
+
 /* -- Details -- */
 .product-price {
     font-size: 1.6rem;
