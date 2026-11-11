@@ -35,11 +35,22 @@
                     {% elif order.return_request.status == "paid" %}
                         <p>Refunded on {{ order.return_request.refunded_at|date:"j M Y" }}</p>
                     {% endif %}
+                    {% if order.warranty_claim.status == "submitted" %}
+                        <p>Warranty claim submitted on {{ order.warranty_claim.submitted_at|date:"j M Y" }}</p>
+                    {% elif order.warranty_claim.status == "under_review" %}
+                        <p>Warranty claim under review</p>
+                    {% elif order.warranty_claim.status == "resolved" %}
+                        <p>Warranty outcome: {{ order.warranty_claim.get_outcome_display }}</p>
+                        <p class="history-note">{{ order.warranty_claim.response }}</p>
+                    {% endif %}
                     <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
                 </div>
                 <div class="my-product__actions">
                     {% if order.return_request %}
                         <button type="button" disabled>Return requested</button>
+                    {% elif order.warranty_claim and order.in_return_window %}
+                        <button type="button" disabled>Return Product</button>
+                        <span class="history-note">Unavailable while a warranty claim is made</span>
                     {% elif order.in_return_window %}
                         <a class="btn" href="{% url 'catalogue:return_request' order.pk %}">Return Product</a>
                         <span class="history-note">Return by {{ order.return_window_ends|date:"j M Y" }}</span>
@@ -49,8 +60,10 @@
                     {% if order.return_request %}
                         <button type="button" disabled>Raise Warranty</button>
                         <span class="history-note">Unavailable while a return is requested</span>
+                    {% elif order.warranty_claim %}
+                        <button type="button" disabled>Warranty claimed</button>
                     {% elif order.in_warranty_window %}
-                        <button type="button">Raise Warranty</button>
+                        <a class="btn" href="{% url 'catalogue:warranty_claim' order.pk %}">Raise Warranty</a>
                         <span class="history-note">Warranty until {{ order.warranty_window_ends|date:"j M Y" }}</span>
                     {% else %}
                         <button type="button" disabled>Warranty window closed</button>

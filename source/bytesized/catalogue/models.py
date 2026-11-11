@@ -224,3 +224,36 @@ class ReturnRequest(models.Model):
     requested_at = models.DateTimeField(default=timezone.now)
     collected_at = models.DateTimeField(null=True, blank=True) #the "returned on" date, set when collected
     refunded_at = models.DateTimeField(null=True, blank=True) #set when paid
+
+
+class WarrantyClaim(models.Model):
+    FAULT_CHOICES = [
+        ("no_power", "Won't power on"),
+        ("performance", "Performance or overheating issue"),
+        ("hardware", "Physical or hardware fault"),
+        ("other", "Other"),
+    ]
+    STATUS_CHOICES = [
+        ("submitted", "Claim submitted"),
+        ("under_review", "Under review"),
+        ("resolved", "Resolved"),
+    ]
+    OUTCOME_CHOICES = [
+        ("repair", "Repair"),
+        ("replace", "Replacement"),
+        ("refund", "Refund"),
+        ("rejected", "Claim not accepted"),
+    ]
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="warranty_claim", #one claim for each order
+    )
+    fault = models.CharField(max_length=12, choices=FAULT_CHOICES)
+    details = models.TextField()
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="submitted")
+    outcome = models.CharField(max_length=8, choices=OUTCOME_CHOICES, blank=True) #set when resolved
+    response = models.TextField(blank=True) #the short description of the outcome shown to the buyer
+    submitted_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)

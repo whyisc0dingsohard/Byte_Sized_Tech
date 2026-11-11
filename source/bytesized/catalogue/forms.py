@@ -3,7 +3,7 @@ from datetime import datetime, time, timedelta
 from django import forms
 from django.utils import timezone
 
-from .models import ReturnRequest
+from .models import ReturnRequest, WarrantyClaim
 
 SLOT_STARTS = [10, 12, 14, 16]  # 2-hour slots: 10am-12pm, 12pm-2pm, 2pm-4pm, 4pm-6pm, simulating work hours
 MAX_DAYS_AHEAD = 30  # the latest delivery date allowed, counted from today (about 1 month)
@@ -52,6 +52,17 @@ class ReturnRequestForm(forms.ModelForm):
         else: #drop off has no date
             cleaned_data["scheduled_return_date"] = None
         return cleaned_data
+
+
+class WarrantyClaimForm(forms.ModelForm):
+    class Meta:
+        model = WarrantyClaim
+        fields = ["fault", "details"]
+        widgets = {"fault": forms.RadioSelect}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["fault"].choices = WarrantyClaim.FAULT_CHOICES #without the blank "---------" option
 
 
 class CheckoutForm(forms.Form):

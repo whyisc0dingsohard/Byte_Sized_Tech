@@ -1072,10 +1072,11 @@ button:disabled:hover {
     font: inherit;
 }
 
-/* Return reason and return method: each radio shows as a whole button to toggle, the chosen one filled in. The circle
+/* Return reason, return method and warranty fault: each radio shows as a whole button to toggle, the chosen one filled in. The circle
    is hidden but still there, so the keyboard and screen readers work as usual */
 #id_reason,
-#id_return_method {
+#id_return_method,
+#id_fault {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -1083,7 +1084,8 @@ button:disabled:hover {
 }
 
 #id_reason label,
-#id_return_method label {
+#id_return_method label,
+#id_fault label {
     position: relative;
     margin: 0;
     padding: 0.5rem 1rem;
@@ -1097,19 +1099,22 @@ button:disabled:hover {
 }
 
 #id_reason input,
-#id_return_method input {
+#id_return_method input,
+#id_fault input {
     position: absolute;
     opacity: 0;
 }
 
 #id_reason label:has(input:checked),
-#id_return_method label:has(input:checked) {
+#id_return_method label:has(input:checked),
+#id_fault label:has(input:checked) {
     background: var(--brand);
     color: white;
 }
 
 #id_reason label:has(input:focus-visible),
-#id_return_method label:has(input:focus-visible) {
+#id_return_method label:has(input:focus-visible),
+#id_fault label:has(input:focus-visible) {
     outline: 2px solid var(--brand-dark);
     outline-offset: 2px;
 }

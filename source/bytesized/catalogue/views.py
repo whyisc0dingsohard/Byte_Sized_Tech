@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from accounts.decorators import staff_required
 
-from .forms import CheckoutForm, ReturnRequestForm
+from .forms import CheckoutForm, ReturnRequestForm, WarrantyClaimForm
 from consignments.models import Consignment, PricingSetting
 
 from .models import Cart, Order, Product
@@ -180,7 +180,7 @@ def cart(request):
 def delivered_purchases(user):
     return ( 
         Order.objects.filter(buyer=user, status="delivered")
-        .select_related("product__consignment__inspection", "return_request")
+        .select_related("product__consignment__inspection", "return_request", "warranty_claim")
         .order_by("-completed_date_time")
     )
 
@@ -215,6 +215,28 @@ def return_request(request, pk):
         messages.success(request, "Return requested. We will arrange the collection with you.")
         return redirect("catalogue:history")
     return render(request, "catalogue/return_request.html", {"order": order, "form": form})
+
+
+@login_required
+def warranty_claim(request, pk):
+    order = get_object_or_404(Order, pk=pk, buyer=request.user, status="delivered")
+    if hasattr(order, "return_request"):
+        messages.error(request, "A warranty claim cannot be made on an order with a return.")
+        return redirect("catalogue:history")
+    if hasattr(order, "warranty_claim"):
+        messages.info(request, "You have already made a warranty claim for this order.")
+        return redirect("catalogue:history")
+    if not order.in_warranty_window:
+        messages.error(request, "The warranty for this order has ended.")
+        return redirect("catalogue:history")
+
+    form = WarrantyClaimForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.instance.order = order
+        form.save()
+        messages.success(request, "Warranty claim submitted. We will review it and reply here.")
+        return redirect("catalogue:history")
+    return render(request, "catalogue/warranty_claim.html", {"order": order, "form": form})
 
 
 @login_required
