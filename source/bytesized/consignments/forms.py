@@ -135,6 +135,14 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
 
         return cleaned
 
+    def clean_revised_price(self):
+        revised_price = self.cleaned_data["revised_price"]
+        if revised_price <= 0:
+            raise forms.ValidationError(
+                "Revised price must be above 0."
+            )
+        return revised_price
+
     def save(self):
         inspection = super().save()
         for image in self.cleaned_data["other_photos"]: #optional, any number

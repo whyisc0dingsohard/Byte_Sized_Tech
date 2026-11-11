@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
-
+from django.views.decorators.http import require_POST
 from accounts.decorators import staff_required
 from catalogue.models import Category
 from ml.predictor import predict_price
@@ -173,7 +173,7 @@ def inspect(request, pk):
     consignment = get_object_or_404(
         Consignment,
         pk=pk,
-        status__in=["agreed", "received"],
+        status = "received",
     )
 
     if request.method == "POST":
@@ -192,3 +192,10 @@ def inspect(request, pk):
         form = InspectionForm(consignment)
 
     return render(request, "consignments/inspect.html", {"consignment": consignment, "form": form})
+@staff_required
+@require_POST
+def mark_received(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, status="agreed")
+    consignment.mark_received()
+    messages.success(request, f"Consignment {consignment.pk} marked as received.")
+    return redirect("accounts:staff_home")

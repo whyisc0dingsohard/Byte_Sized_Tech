@@ -4,6 +4,38 @@
 
 {% block content %}
     <h1>Staff home</h1>
+    <h2>Waiting for handover</h2>
+
+    {% if to_receive %}
+        <table border="1" cellpadding="6">
+            <tr>
+                <th>ID</th>
+                <th>Item</th>
+                <th>Seller</th>
+                <th>Handover day</th>
+                <th>Agreed price</th>
+                <th></th>
+            </tr>
+            {% for consignment in to_receive %}
+                <tr>
+                    <td>{{ consignment.pk }}</td>
+                    <td>{{ consignment.brand }} {{ consignment.model_name }}</td>
+                    <td>{{ consignment.seller.username }}</td>
+                    <td>{{ consignment.handover_day }}</td>
+                    <td>${{ consignment.agreed_price }}</td>
+                    <td>
+                        <form method="post" action="{% url 'consignments:mark_received' consignment.pk %}">
+                            {% csrf_token %}
+                            <button type="submit">Mark received</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>Nothing waiting for handover.</p>
+    {% endif %}
+
     <h2>Waiting for inspection</h2>
 
     {% if to_inspect %}
