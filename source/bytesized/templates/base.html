@@ -18,18 +18,28 @@
                 <p>Consign with ease. Earn more on every part.</p>
             </div>
 
-            <div class="header-actions">
+            <form class="header-search" method="get" action="{% url 'catalogue:search' %}" data-suggest-url="{% url 'catalogue:search_suggestions' %}">
+                <input type="search" name="query" placeholder="Search products" autocomplete="off" aria-label="Search products" value="{{ request.GET.query }}">
+                <button type="submit" aria-label="Search">Search</button>
+                <div class="header-search__dropdown" hidden></div>
+            </form>
+
+            <div class="header-right">
+                <div class="header-actions">
+                    {% if user.is_authenticated %}
+                        <a class="btn btn--ghost" href="{% url 'catalogue:cart' %}">Cart</a>
+                        <a class="btn btn--ghost" href="{% url 'accounts:customer_profile' %}">Profile</a>
+                        <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--ghost">Log out</button>
+                        </form>
+                    {% else %}
+                        <a class="btn btn--ghost" href="{% url 'accounts:customer_login' %}">Log In</a>
+                        <a class="btn" href="{% url 'accounts:customer_signup' %}">Register</a>
+                    {% endif %}
+                </div>
                 {% if user.is_authenticated %}
                     <span class="header-user">Signed in as <strong>{{ user.username }}</strong></span>
-                    <a class="btn btn--ghost" href="{% url 'catalogue:cart' %}">Cart</a>
-                    <a class="btn btn--ghost" href="{% url 'accounts:customer_profile' %}">Profile</a>
-                    <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn--ghost">Log out</button>
-                    </form>
-                {% else %}
-                    <a class="btn btn--ghost" href="{% url 'accounts:customer_login' %}">Log In</a>
-                    <a class="btn" href="{% url 'accounts:customer_signup' %}">Register</a>
                 {% endif %}
             </div>
         </div>
@@ -90,5 +100,72 @@
             &copy; {% now "Y" %} Byte Sized Tech. All rights reserved.
         </div>
     </footer>
+    <script>
+        // Header search: after each pause in typing, ask the server for the 3 best matches and list them under the bar
+        (function () {
+            var form = document.querySelector(".header-search");
+            var input = form.querySelector("input");
+            var box = form.querySelector(".header-search__dropdown");
+            var timer;
+
+            function show(data) {
+                box.replaceChildren();
+                var label = document.createElement("p");
+                label.className = "header-search__label";
+                label.textContent = "Products";
+                box.append(label);
+
+                if (data.results.length === 0) {
+                    var none = document.createElement("p");
+                    none.className = "header-search__empty";
+                    none.textContent = "No products found";
+                    box.append(none);
+                }
+                data.results.forEach(function (item) {
+                    var row = document.createElement("a");
+                    row.className = "header-search__item";
+                    row.href = item.url;
+                    if (item.image) {
+                        var img = document.createElement("img");
+                        img.src = item.image;
+                        img.alt = "";
+                        row.append(img);
+                    }
+                    var text = document.createElement("span");
+                    var title = document.createElement("span");
+                    title.className = "header-search__title";
+                    title.textContent = item.title;
+                    var price = document.createElement("span");
+                    price.className = "header-search__price";
+                    price.textContent = "$" + item.price;
+                    text.append(title, price);
+                    row.append(text);
+                    box.append(row);
+                });
+
+                var all = document.createElement("a");
+                all.className = "header-search__all";
+                all.href = data.all_url;
+                all.textContent = "View all results \u203A";
+                box.append(all);
+                box.hidden = false;
+            }
+
+            input.addEventListener("input", function () {
+                clearTimeout(timer);
+                var query = input.value.trim();
+                if (!query) { box.hidden = true; return; }
+                timer = setTimeout(function () {
+                    fetch(form.dataset.suggestUrl + "?query=" + encodeURIComponent(query))
+                        .then(function (response) { return response.json(); })
+                        .then(function (data) { if (input.value.trim() === query) show(data); });
+                }, 200);
+            });
+
+            // close the list when clicking elsewhere or pressing Escape
+            document.addEventListener("click", function (event) { if (!form.contains(event.target)) box.hidden = true; });
+            input.addEventListener("keydown", function (event) { if (event.key === "Escape") box.hidden = true; });
+        })();
+    </script>
 </body>
 </html>

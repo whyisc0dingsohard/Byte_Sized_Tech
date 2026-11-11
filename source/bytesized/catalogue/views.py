@@ -1,9 +1,12 @@
+from decimal import Decimal, InvalidOperation
 from itertools import groupby
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import F, prefetch_related_objects
+from django.db.models import F, Q, prefetch_related_objects
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -14,15 +17,96 @@ from .forms import CheckoutForm
 from .models import Cart, Order, Product
 
 
-def product_list(request):
-    products = (
-        Product.objects.filter(
-            expires_at__gt=timezone.now(),
-            consignment__status="listed",
+GRADES = ("A", "B", "C")
+# sort choice in the URL -> (database ordering, label shown in the dropdown)
+SORT_OPTIONS = {
+    "newest": ("-listed_at", "Newest first"),
+    "price_low": ("consignment__agreed_price", "Price: low to high"),
+    "price_high": ("-consignment__agreed_price", "Price: high to low"),
+}
+
+
+def listed_products():
+    # products that can be bought right now
+    return Product.objects.filter(  
+        expires_at__gt=timezone.now(),
+        consignment__status="listed",
+    ).select_related("consignment", "consignment__category", "consignment__inspection") #grabs their consignment & category in one query
+
+
+def search_matches(query):
+    # every word typed must appear in the brand, model or category name
+    products = listed_products()
+    for word in query.split():
+        products = products.filter(
+            Q(consignment__brand__icontains=word)
+            | Q(consignment__model_name__icontains=word)
+            | Q(consignment__category__name__icontains=word)
         )
-        .select_related("consignment", "consignment__category", "consignment__inspection") #grabs their consignment & category in one query
-        .order_by("consignment__category__name", "-listed_at") #grouped by category, newest first
+    return products
+
+
+def parse_price(text):
+    # "12.5" -> Decimal, anything else (blank, letters, nan) -> None
+    try:
+        price = Decimal(text)
+    except InvalidOperation:
+        return None
+    return price if price.is_finite() else None
+
+
+def search(request):
+    query = request.GET.get("query", "").strip()
+    grade = request.GET.get("grade", "")
+    min_price = request.GET.get("min_price", "")
+    max_price = request.GET.get("max_price", "")
+    sort = request.GET.get("sort", "newest")
+
+    products = search_matches(query) #no words typed = every listed product
+    if grade in GRADES:
+        products = products.filter(consignment__inspection__grade=grade)
+    if parse_price(min_price) is not None:
+        products = products.filter(consignment__agreed_price__gte=parse_price(min_price))
+    if parse_price(max_price) is not None:
+        products = products.filter(consignment__agreed_price__lte=parse_price(max_price))
+    products = products.order_by(SORT_OPTIONS.get(sort, SORT_OPTIONS["newest"])[0])
+
+    return render(
+        request,
+        "catalogue/search.html",
+        {
+            "query": query,
+            "products": products,
+            "grades": GRADES,
+            "grade": grade,
+            "min_price": min_price,
+            "max_price": max_price,
+            "sort": sort,
+            "sort_options": [(key, label) for key, (_, label) in SORT_OPTIONS.items()],
+        },
     )
+
+
+def search_suggestions(request):
+    # feeds the dropdown under the header search bar: the 3 newest matches
+    query = request.GET.get("query", "").strip()
+    products = search_matches(query)[:3] if query else []
+    return JsonResponse({
+        "results": [
+            {
+                "title": f"{product.consignment.brand.upper()} {product.consignment.model_name}",
+                "price": f"{product.price:.2f}",
+                "url": reverse("catalogue:product_detail", args=[product.pk]),
+                "image": product.main_photo.url if product.main_photo else "",
+            }
+            for product in products
+        ],
+        "all_url": f"{reverse('catalogue:search')}?{urlencode({'query': query})}",
+    })
+
+
+def product_list(request):
+    products = listed_products().order_by("consignment__category__name", "-listed_at") #grouped by category, newest first
     # Rows on the page: newly listed, greatest discounts, then one row per category
     newest = list(products.order_by("-listed_at")[:25])
     discounted = sorted(

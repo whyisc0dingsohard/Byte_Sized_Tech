@@ -154,6 +154,120 @@ button:hover,
     color: #cbd5e1;
 }
 
+/* -- Right side: buttons on top, "Signed in as" below -- */
+.header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
+}
+
+.header-user {
+    font-size: 0.85rem;
+    color: #cbd5e1;
+}
+
+/* Search bar in the middle of the header, between the logo and the buttons; it takes the free space.
+   Its dropdown of matches sits under it */
+.header-search {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 220px;
+    max-width: 480px;
+}
+
+.header-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5rem 0.8rem;
+    border: 0;
+    border-radius: 8px 0 0 8px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+}
+
+.header-search button {
+    border-radius: 0 8px 8px 0;
+    background: #ff6b2c;
+    border-color: #ff6b2c;
+}
+
+.header-search__dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-top: 0.3rem;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+    color: var(--text);
+    overflow: hidden;
+}
+
+.header-search__dropdown[hidden] {
+    display: none;
+}
+
+.header-search__label {
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.8rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.header-search__empty {
+    margin: 0;
+    padding: 0.6rem 0.9rem 0.9rem;
+    color: var(--muted);
+}
+
+.header-search__item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.9rem;
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+}
+
+.header-search__item:hover {
+    background: var(--bg);
+}
+
+.header-search__item img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    background: #fff;
+}
+
+.header-search__title {
+    display: block;
+    font-weight: bold;
+}
+
+.header-search__price {
+    display: block;
+    color: var(--danger);
+    font-weight: bold;
+}
+
+.header-search__all {
+    display: block;
+    padding: 0.7rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-weight: bold;
+    color: var(--danger);
+    text-decoration: none;
+}
+
 /* -- Username and buttons (right) -- */
 .header-actions {
     display: flex;
@@ -662,6 +776,33 @@ button:hover,
     font-size: 1.1rem;
     font-weight: bold;
     color: var(--brand-dark);
+}
+
+/* Search results page: filter bar, then the product cards wrapped in a grid */
+.search-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.search-filters label {
+    margin-top: 0;
+}
+
+.search-filters input[type="number"] {
+    width: 7rem;
+}
+
+.search-results {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }
 
 /* -- Forms (drawn by {{ form.as_p }}) -- */
