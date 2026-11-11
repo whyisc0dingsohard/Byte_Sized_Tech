@@ -52,6 +52,10 @@ class Product(models.Model):
         return round((estimated - self.price) / estimated * 100)
 
     @property
+    def is_available(self):
+        return self.consignment.status == "listed" and self.expires_at > timezone.now()
+
+    @property
     def days_left(self):
         return max((self.expires_at - timezone.now()).days, 0)
 

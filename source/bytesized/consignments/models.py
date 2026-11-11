@@ -34,6 +34,7 @@ class PricingSetting(models.Model): #a one row table that stores the pricing set
     )
     storage_fee_per_week = models.PositiveIntegerField(default=5)
     return_days = models.PositiveIntegerField(default=7)
+    decision_days = models.PositiveIntegerField(default=30) #days a seller has to decide on an expired listing
 
     def save(self, *args, **kwargs):
         self.pk = 1   # only one row can ever exist
@@ -74,9 +75,10 @@ class Consignment(models.Model):
         ("received", "Received"),
         ("revised_price", "Revised price"),
         ("listed", "Listed"),
+        ("expired", "Expired"),
         ("sold", "Sold"),
         ("paid", "Paid"),
-        ("return_to_owner", "Retrieve in store"),
+        ("retrieve_in_store", "Retrieve in store"),
         ("returned", "Returned"),
     ]
 
@@ -183,13 +185,50 @@ class Consignment(models.Model):
             self.save(update_fields=["agreed_price"])
             self.list_for_sale()
 
-    def decline_revised_price(self):
-        if self.status != "revised_price":
-            raise ValidationError("item is not on status revised_price")
+    def retrieve_in_store(self):
+        # the seller chooses to take the item back, from a revised price or an expired listing
+        if self.status not in ("revised_price", "expired"):
+            raise ValidationError("item is not on status revised_price or expired")
 
-        with transaction.atomic(): #changes all or nothing 
-            self.status = "return_to_owner"
+        with transaction.atomic(): #changes all or nothing
+            self.status = "retrieve_in_store"
             self.save(update_fields=["status"])
+
+    last_expiry_check = None #when this server last ran the check below
+
+    @classmethod
+    def expire_overdue_listings(cls):
+        # every listed item whose listing time is up becomes expired (called by the views on each visit)
+        now = timezone.now()
+        if cls.last_expiry_check and (now - cls.last_expiry_check).total_seconds() < 60:
+            return #checked less than a minute ago, so skip the database
+        cls.last_expiry_check = now
+
+        cls.objects.filter(
+            status="listed",
+            product__expires_at__lte=timezone.now(),
+        ).update(status="expired")
+
+    @property
+    def decision_days_left(self):
+        # days left for the seller to decide, counted from the moment the listing expired
+        deadline = self.product.expires_at + timedelta(days=PricingSetting.get().decision_days)
+        return max((deadline - timezone.now()).days, 0)
+
+    def relist(self, new_price):
+        if self.status != "expired":
+            raise ValidationError("item is not on status expired")
+        if new_price <= 0 or new_price >= self.agreed_price:
+            raise ValidationError("New price must be above 0 and lower than the current price.")
+
+        with transaction.atomic(): #changes all or nothing
+            now = timezone.now()
+            self.agreed_price = new_price
+            self.status = "listed"
+            self.save(update_fields=["agreed_price", "status"])
+            self.product.listed_at = now #the days listed count starts again
+            self.product.expires_at = now + timedelta(days=PricingSetting.get().listing_days)
+            self.product.save(update_fields=["listed_at", "expires_at"])
 
     def product_paid(self):
         self.status = "sold"

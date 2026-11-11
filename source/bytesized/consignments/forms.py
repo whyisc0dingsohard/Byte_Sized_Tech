@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 
 from .models import Consignment, Inspection, InspectionPhoto, PricingSetting
@@ -174,3 +176,20 @@ class QuoteForm(forms.ModelForm):
                 "Price must be above 0 and not more than the suggested price."
             )
         return agreed_price
+
+
+class RelistForm(forms.Form): #the new, lower price for an expired product
+    new_price = forms.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
+
+    def __init__(self, consignment, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.consignment = consignment
+        self.fields["new_price"].widget.attrs.update({"step": "0.01"})
+
+    def clean_new_price(self):
+        new_price = self.cleaned_data["new_price"]
+        if new_price >= self.consignment.agreed_price:
+            raise forms.ValidationError(
+                f"The new price must be lower than the current price of ${self.consignment.agreed_price:.2f}."
+            )
+        return new_price

@@ -10,7 +10,7 @@ from accounts.decorators import staff_required
 from catalogue.models import Category
 from ml.predictor import predict_price
 
-from .forms import InspectionForm, QuoteForm, SellForm
+from .forms import InspectionForm, QuoteForm, RelistForm, SellForm
 from .models import Consignment
 
 @login_required
@@ -109,6 +109,7 @@ def quote(request, pk):
 
 @login_required
 def my_product(request):
+    Consignment.expire_overdue_listings()
     consignments = (
         request.user.consignments
         .select_related("category", "inspection", "product")
@@ -134,7 +135,7 @@ def my_product(request):
                 consignment.accept_revised_price()
                 messages.success(request, "Revised price accepted.")
             elif action == "retrieve":
-                consignment.decline_revised_price()
+                consignment.retrieve_in_store()
                 messages.success(request, "Product marked to be retrieved in store.")
             else:
                 messages.error(request, "Invalid product action.")
@@ -145,8 +146,9 @@ def my_product(request):
     # higher number = shown nearer the top; later stage of the selling flow ranks higher
     stage_rank = {
         "quoted": 0, "agreed": 1, "received": 2, "listed": 3, "sold": 4,
-        "paid": 5, "return_to_owner": 6, "returned": 7,
-        "revised_price": 99,  # always first, the seller needs to act on it
+        "paid": 5, "retrieve_in_store": 6, "returned": 7,
+        "expired": 98,        # the seller needs to act on these two, so they come first
+        "revised_price": 99,
     }
     # same rank -> newest consignment first
     sorted_consignments = sorted(
@@ -166,6 +168,22 @@ def my_product(request):
         "consignments/my_product.html",
         {"status_groups": status_groups},
     )
+
+
+@login_required
+def relist(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, seller=request.user)
+    if consignment.status != "expired":
+        messages.error(request, "Only expired products can be relisted.")
+        return redirect("consignments:my_product")
+
+    form = RelistForm(consignment, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        consignment.relist(form.cleaned_data["new_price"])
+        messages.success(request, "Product relisted for sale.")
+        return redirect("consignments:my_product")
+
+    return render(request, "consignments/relist.html", {"consignment": consignment, "form": form})
 
 
 @staff_required

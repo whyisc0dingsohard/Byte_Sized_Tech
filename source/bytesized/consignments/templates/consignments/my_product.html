@@ -30,6 +30,10 @@
                                 <p class="my-product__agreed">Agreed price: {% if consignment.agreed_price %}${{ consignment.agreed_price|floatformat:2 }}{% else %}-{% endif %}</p>
                             {% endif %}
 
+                            {% if consignment.status == "expired" %}
+                                <p class="my-product__revised">Listing expired. {{ consignment.decision_days_left }} day{{ consignment.decision_days_left|pluralize }} left to decide.</p>
+                            {% endif %}
+
                             {% if consignment.status == "listed" %}
                                 <p>Listed for {{ consignment.product.days_listed }} day{{ consignment.product.days_listed|pluralize }}</p>
                             {% endif %}
@@ -42,11 +46,16 @@
                                     <input type="hidden" name="action" value="agree">
                                     <button type="submit">Agree to new price</button>
                                 </form>
+                            {% endif %}
+                            {% if consignment.status == "expired" %}
+                                <a class="btn" href="{% url 'consignments:relist' consignment.pk %}">Relist for sale</a>
+                            {% endif %}
+                            {% if consignment.status == "revised_price" or consignment.status == "expired" %}
                                 <form method="post">
                                     {% csrf_token %}
                                     <input type="hidden" name="consignment" value="{{ consignment.pk }}">
                                     <input type="hidden" name="action" value="retrieve">
-                                    <button type="submit">Retrieve Product</button>
+                                    <button type="submit">Retrieve product</button>
                                 </form>
                             {% endif %}
                             {% if consignment.status == "quoted" %}

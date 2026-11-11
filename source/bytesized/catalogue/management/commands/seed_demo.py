@@ -13,7 +13,7 @@ What this demo covers (current capabilities):
   * a staff login (role="staff") that opens the staff home and inspect pages
   * 9 listed products on the catalogue (one expires soon), each with real photos
   * a revised-price notice waiting for jason, plus one accepted and one declined
-    through the real accept_revised_price / decline_revised_price methods
+    through the real accept_revised_price / retrieve_in_store methods
   * carts already filled for aisha and jason, including a sold product in aisha's
     cart so the "no longer available" check at checkout can be tried
   * four orders, one for each order status (paid, packed, delivering, delivered),
@@ -33,7 +33,8 @@ WHAT IS STILL MISSING (not built yet, so not demoed):
   * recommendations (ml/recommender.py), BrowsingEvent, and the real price model
     (predict_price is a stub that only uses the condition answers)
   * staff pages for packing, shipping, delivery and support
-  * automatic return_to_owner for listings that expire
+  * what happens when a seller does not answer an expired listing within decision_days
+    (and the storage fee for it)
   * PricingSetting fields from the plan: revised_price_threshold, decision_days,
     cart_hold_minutes, cart_max_items
 """
@@ -248,8 +249,8 @@ class Command(BaseCommand):
                 if via == "accept":
                     consignment.accept_revised_price()   # agreed price becomes the revised price, then listed
                 else:
-                    consignment.decline_revised_price()  # return_to_owner
-            elif final_status in ("listed", "sold", "paid"):
+                    consignment.retrieve_in_store()
+            elif final_status in ("listed", "expired", "sold", "paid"):
                 consignment.list_for_sale()  # creates the Product and sets status to listed
                 if "expires_in_days" in item:
                     Product.objects.filter(consignment=consignment).update(

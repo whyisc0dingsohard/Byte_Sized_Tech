@@ -526,6 +526,38 @@ button:hover,
     color: var(--muted);
 }
 
+/* Cart page: the photo gets a "Product Sold" banner across it when the item can no longer be bought */
+.cart-item__photo {
+    position: relative;
+    display: block;
+}
+
+.cart-item__sold {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.65);
+    color: #fff;
+    font-weight: bold;
+    text-align: center;
+}
+
+/* Keeps the row lined up where the checkbox would have been */
+span.cart-item__check {
+    width: 20px;
+}
+
+/* Error text under a form field (for example the relist price) */
+.errorlist {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--danger);
+    font-weight: bold;
+}
+
 /* Cart page: one item in the cart (checkbox, photo, title and price, remove button in a row) */
 .cart-item {
     display: flex;
@@ -803,6 +835,56 @@ button:hover,
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
+}
+
+/* Relist page: the product on top, then the new price form */
+.relist-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.relist-item p {
+    margin: 0.15rem 0;
+}
+
+.relist-item__image {
+    width: 110px;
+    height: 110px;
+    object-fit: contain;
+    background: #fff;
+}
+
+/* "$" sitting next to the price box */
+.relist-form__input {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.25rem;
+}
+
+.relist-form__input input {
+    max-width: 12rem;
+}
+
+.relist-form__hint {
+    margin: 0.5rem 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.relist-form__actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.relist-form__actions a {
+    color: var(--muted);
 }
 
 /* -- Forms (drawn by {{ form.as_p }}) -- */

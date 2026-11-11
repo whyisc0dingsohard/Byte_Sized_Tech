@@ -14,6 +14,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .forms import CheckoutForm
+from consignments.models import Consignment
+
 from .models import Cart, Order, Product
 
 
@@ -56,6 +58,7 @@ def parse_price(text):
 
 
 def search(request):
+    Consignment.expire_overdue_listings()
     query = request.GET.get("query", "").strip()
     grade = request.GET.get("grade", "")
     min_price = request.GET.get("min_price", "")
@@ -106,6 +109,7 @@ def search_suggestions(request):
 
 
 def product_list(request):
+    Consignment.expire_overdue_listings()
     products = listed_products().order_by("consignment__category__name", "-listed_at") #grouped by category, newest first
     # Rows on the page: newly listed, greatest discounts, then one row per category
     newest = list(products.order_by("-listed_at")[:25])
@@ -121,6 +125,7 @@ def product_list(request):
 
 
 def product_detail(request, pk):
+    Consignment.expire_overdue_listings()
     product = get_object_or_404(
         Product.objects.select_related("consignment", "consignment__category"),
         pk=pk,
@@ -130,7 +135,7 @@ def product_detail(request, pk):
         (name.replace("_", " ").capitalize(), value)
         for name, value in consignment.specs_answers.items()
     ]
-    available = consignment.status == "listed" and product.expires_at > timezone.now()
+    available = product.is_available
 
     # Back link goes to the page the user came from; falls back to the catalogue
     back_url = request.META.get("HTTP_REFERER", "")
@@ -156,6 +161,7 @@ def product_detail(request, pk):
 
 @login_required
 def cart(request):
+    Consignment.expire_overdue_listings()
     user_cart, _ = Cart.objects.get_or_create(user=request.user)
     prefetch_related_objects([user_cart], "products__consignment__inspection") #inspection holds the photo
     total = sum(product.price for product in user_cart.products.all())
@@ -231,6 +237,7 @@ def remove_from_cart(request, pk):
 @login_required
 @require_POST
 def checkout(request):
+    Consignment.expire_overdue_listings()
     selected_ids = request.POST.getlist("products")
     if not selected_ids:
         messages.error(request, "No items selected.")
@@ -260,6 +267,7 @@ def checkout(request):
 
 @login_required
 def checkout_pay(request):
+    Consignment.expire_overdue_listings()
     from accounts.models import CustomerProfile
 
     selected_ids = request.session.get("checkout_product_ids", []) #for when user goes directly into the URL with no products selected
