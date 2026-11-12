@@ -7,8 +7,13 @@ app_name = "catalogue"
 
 urlpatterns = [
     path("", views.product_list, name="home"),
+    path("product/<int:pk>/", views.product_detail, name="product_detail"),
+    path("search/", views.search, name="search"),
+    path("search/suggest/", views.search_suggestions, name="search_suggestions"),
     path("cart/", views.cart, name="cart"),
     path("orders/", views.orders, name="orders"),
+    path("history/", views.buy_history, name="history"),
+    path("history/sell/", views.sell_history, name="sell_history"),
     path("cart/add/<int:pk>/", views.add_to_cart, name="add_to_cart"),
     path("cart/remove/<int:pk>/", views.remove_from_cart, name="remove_from_cart"),
     path("cart/checkout/", views.checkout, name="checkout"),

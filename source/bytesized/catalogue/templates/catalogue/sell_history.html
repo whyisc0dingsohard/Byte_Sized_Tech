@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}View History{% endblock %}
+
+{% block content %}
+    <h1>View History</h1>
+
+    <nav class="history-tabs" aria-label="History">
+        <a href="{% url 'catalogue:history' %}">Buy History</a>
+        <a href="{% url 'catalogue:sell_history' %}" class="is-active" aria-current="page">Sell History</a>
+    </nav>
+
+    <section class="my-product">
+        {% for consignment in sold %}
+            <div class="my-product__body">
+                {% if consignment.inspection %}
+                    <img class="my-product__image" src="{{ consignment.inspection.main_photo.url }}" alt="">
+                {% endif %}
+                <div class="my-product__details">
+                    <h3 class="my-product__name">{{ consignment.brand|upper }} {{ consignment.model_name }}</h3>
+                    <p>Status: {{ consignment.get_status_display }}</p>
+                    <p>Sold on {{ consignment.product.order.order_at|date:"j M Y" }}</p>
+                    <p>Sold for ${{ consignment.agreed_price|floatformat:2 }}</p>
+                    <p>Commission ({% widthratio consignment.commission_rate 1 100 %}%): ${{ consignment.commission_amount|floatformat:2 }}</p>
+                    <p class="my-product__agreed">You receive: ${{ consignment.seller_payout|floatformat:2 }}</p>
+                </div>
+            </div>
+        {% empty %}
+            <p>You have no completed sales yet.</p>
+        {% endfor %}
+    </section>
+{% endblock %}

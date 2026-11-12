@@ -1,31 +1,62 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Catalogue{% endblock %}
 
 {% block content %}
-    <h1>Catalogue</h1>
+    <div class="banner">
+        <div class="banner__viewport">
+        <div class="banner__track">
+        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-welcome.png" alt="Welcome to Byte-Sized Tech: pre-owned laptops, PCs and parts">
+        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-buyers.png" alt="How it works for buyers: browse, check out, enjoy">
+        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-sellers.png" alt="How it works for sellers: submit, we list and sell, get paid">
+        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-sales.png" alt="Products sold on Byte-Sized Tech">
+        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-welcome.png" alt="" aria-hidden="true">
+        </div>
+        </div>
+        <div class="banner__dots"><span></span><span></span><span></span><span></span></div>
+    </div>
 
     {% if products %}
-        <section>
-            {% for product in products %}
-                <article class="product-card">
-                    <h2>{{ product.consignment.brand }} {{ product.consignment.model_name }}</h2>
-                    <p>Category: {{ product.consignment.category }}</p>
-                    <p>Price: ${{ product.price|floatformat:2 }}</p>
-                    <p>Listed: {{ product.listed_at }}</p>
-                    <p>Available until: {{ product.expires_at }}</p>
-                    {% if user.is_authenticated %}
-                        <form method="post" action="{% url 'catalogue:add_to_cart' product.pk %}">
-                            {% csrf_token %}
-                            <button type="submit">Add to cart</button>
-                        </form>
-                    {% else %}
-                        <a href="{% url 'accounts:customer_login' %}">Log in to add to cart</a>
-                    {% endif %}
-                </article>
-            {% endfor %}
-        </section>
+        {% for title, items in sections %}
+            <section class="product-section">
+                <h2>{{ title }}</h2>
+                <div class="product-row">
+                    <button type="button" class="product-row__arrow product-row__arrow--prev" aria-label="Scroll left">&lsaquo;</button>
+                    <div class="product-row__track">
+                        {% for product in items %}
+                            <article class="product-card">
+                                <span class="grade-badge grade-badge--{{ product.consignment.inspection.grade }}">{{ product.consignment.inspection.grade }}</span>
+                                <a href="{% url 'catalogue:product_detail' product.pk %}">
+                                    {% if product.main_photo %}
+                                        <img class="product-card__image" src="{{ product.main_photo.url }}" alt="">
+                                    {% endif %}
+                                    <span class="product-card__title">{{ product.consignment.brand|upper }} {{ product.consignment.model_name }}</span>
+                                </a>
+                                <p class="product-card__price">${{ product.price|floatformat:2 }}{% if product.discount_percent %} <span class="product-discount">{{ product.discount_percent }}% off</span>{% endif %}</p>
+                                <p class="product-card__meta">Date listed: {{ product.listed_at|date:"j M Y" }}</p>
+                                <p class="product-card__days">{{ product.days_left }} day{{ product.days_left|pluralize }} left</p>
+                            </article>
+                        {% endfor %}
+                    </div>
+                    <button type="button" class="product-row__arrow product-row__arrow--next" aria-label="Scroll right">&rsaquo;</button>
+                </div>
+            </section>
+        {% endfor %}
     {% else %}
         <p>No products are currently available.</p>
     {% endif %}
+
+    <script>
+        // Each arrow scrolls its row by most of the row's visible width, so several cards move at once.
+        document.querySelectorAll(".product-row").forEach(function (row) {
+            var track = row.querySelector(".product-row__track");
+            row.querySelector(".product-row__arrow--prev").onclick = function () {
+                track.scrollBy({ left: -track.clientWidth * 0.8, behavior: "smooth" });
+            };
+            row.querySelector(".product-row__arrow--next").onclick = function () {
+                track.scrollBy({ left: track.clientWidth * 0.8, behavior: "smooth" });
+            };
+        });
+    </script>
 {% endblock %}

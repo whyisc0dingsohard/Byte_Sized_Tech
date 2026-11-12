@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -42,6 +44,40 @@ class Product(models.Model):
     @property
     def price(self):
         return self.consignment.agreed_price
+
+    @property
+    def discount_percent(self):
+        """How far the listed price is below the estimated (suggested) price, in %."""
+        estimated = self.consignment.suggested_price
+        if not estimated or estimated <= self.price:
+            return 0
+        return round((estimated - self.price) / estimated * 100)
+
+    @property
+    def is_available(self):
+        return self.consignment.status == "listed" and self.expires_at > timezone.now()
+
+    @property
+    def days_left(self):
+        return max((self.expires_at - timezone.now()).days, 0)
+
+    @property
+    def days_listed(self):
+        return (timezone.now() - self.listed_at).days
+
+    @property
+    def main_photo(self):
+        """The inspection's main photo, or None if the item has no inspection."""
+        inspection = getattr(self.consignment, "inspection", None)
+        return inspection.main_photo if inspection else None
+
+    @property
+    def photos(self):
+        """The main photo first, then any other photos."""
+        inspection = getattr(self.consignment, "inspection", None)
+        if inspection is None:
+            return []
+        return [inspection.main_photo] + [p.image for p in inspection.other_photos.all()]
 
 
 class Cart(models.Model):
@@ -101,4 +137,39 @@ class Order(models.Model):
         choices=STATUS_CHOICES,
         default="paid",
     )
-    completed_date_time = models.DateTimeField(null=True, blank=True)
+    completed_date_time = models.DateTimeField(null=True, blank=True) #the delivery date, set when delivered
+    return_days = models.PositiveIntegerField(default=0) #the terms in force when the order was placed (see purchase_terms)
+    warranty_days = models.PositiveIntegerField(default=0)
+
+    @staticmethod
+    def purchase_terms(product):
+        # the return and warranty days that apply today, copied onto the order so later changes to the settings do not touch it
+        from consignments.models import PricingSetting
+
+        setting = PricingSetting.get()
+        return {
+            "return_days": setting.return_days,
+            "warranty_days": setting.warranty_days_for(product.consignment.inspection.grade),
+        }
+
+    @property
+    def return_window_ends(self):
+        if self.completed_date_time is None: #not delivered yet
+            return None
+        return self.completed_date_time + timedelta(days=self.return_days)
+
+    @property
+    def warranty_window_ends(self):
+        if self.completed_date_time is None:
+            return None
+        return self.completed_date_time + timedelta(days=self.warranty_days)
+
+    @property
+    def in_return_window(self):
+        ends = self.return_window_ends
+        return ends is not None and timezone.now() < ends
+
+    @property
+    def in_warranty_window(self):
+        ends = self.warranty_window_ends
+        return ends is not None and timezone.now() < ends

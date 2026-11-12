@@ -14,31 +14,31 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='inspection',
             name='photo_back',
-            field=models.ImageField(upload_to=consignments.models.inspection_photo_back_path),
+            field=models.ImageField(upload_to=consignments.models.inspection_main_photo_path),
         ),
         migrations.AlterField(
             model_name='inspection',
             name='photo_bottom',
-            field=models.ImageField(upload_to=consignments.models.inspection_photo_bottom_path),
+            field=models.ImageField(upload_to=consignments.models.inspection_main_photo_path),
         ),
         migrations.AlterField(
             model_name='inspection',
             name='photo_front',
-            field=models.ImageField(upload_to=consignments.models.inspection_photo_front_path),
+            field=models.ImageField(upload_to=consignments.models.inspection_main_photo_path),
         ),
         migrations.AlterField(
             model_name='inspection',
             name='photo_left',
-            field=models.ImageField(upload_to=consignments.models.inspection_photo_left_path),
+            field=models.ImageField(upload_to=consignments.models.inspection_main_photo_path),
         ),
         migrations.AlterField(
             model_name='inspection',
             name='photo_right',
-            field=models.ImageField(upload_to=consignments.models.inspection_photo_right_path),
+            field=models.ImageField(upload_to=consignments.models.inspection_main_photo_path),
         ),
         migrations.AlterField(
             model_name='inspection',
             name='photo_top',
-            field=models.ImageField(upload_to=consignments.models.inspection_photo_top_path),
+            field=models.ImageField(upload_to=consignments.models.inspection_main_photo_path),
         ),
     ]

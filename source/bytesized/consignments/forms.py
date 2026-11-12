@@ -1,6 +1,20 @@
+from decimal import Decimal
+
 from django import forms
 
-from .models import Consignment, Inspection, PricingSetting
+from .models import Consignment, Inspection, InspectionPhoto, PricingSetting
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField): #an image field that accepts several files at once
+    widget = MultipleFileInput(attrs={"accept": "image/*"})
+
+    def clean(self, data, initial=None):
+        files = data if isinstance(data, list) else [data]
+        return [super(MultipleImageField, self).clean(file, initial) for file in files if file]
 
 
 class SellForm(forms.ModelForm):
@@ -66,6 +80,8 @@ class SellForm(forms.ModelForm):
 
 
 class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
+    other_photos = MultipleImageField(required=False, label="Other photos (optional)")
+
     class Meta:
         model = Inspection
         fields = (
@@ -77,12 +93,7 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
             "revised_price",
             "grade",
             "notes",
-            "photo_front",
-            "photo_back",
-            "photo_left",
-            "photo_right",
-            "photo_top",
-            "photo_bottom",
+            "main_photo",
         )
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -134,6 +145,12 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
             )
         return revised_price
 
+    def save(self):
+        inspection = super().save()
+        for image in self.cleaned_data["other_photos"]: #optional, any number
+            InspectionPhoto.objects.create(inspection=inspection, image=image)
+        return inspection
+
 
 class QuoteForm(forms.ModelForm):
     class Meta:
@@ -159,3 +176,20 @@ class QuoteForm(forms.ModelForm):
                 "Price must be above 0 and not more than the suggested price."
             )
         return agreed_price
+
+
+class RelistForm(forms.Form): #the new, lower price for an expired product
+    new_price = forms.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
+
+    def __init__(self, consignment, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.consignment = consignment
+        self.fields["new_price"].widget.attrs.update({"step": "0.01"})
+
+    def clean_new_price(self):
+        new_price = self.cleaned_data["new_price"]
+        if new_price >= self.consignment.agreed_price:
+            raise forms.ValidationError(
+                f"The new price must be lower than the current price of ${self.consignment.agreed_price:.2f}."
+            )
+        return new_price

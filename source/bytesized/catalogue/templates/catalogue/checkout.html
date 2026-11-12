@@ -20,20 +20,36 @@
         <button type="submit">Simulated paid</button>
     </form>
 
-    <script>
+    <script> // JS to show only the delivery method until delivery is chosen, then show the address, postal code, date and time fields (prefilling address and postal code)
         const deliveryMethod = document.getElementById("id_delivery_method");
         const deliveryAddress = document.getElementById("id_delivery_address");
         const deliveryPostalCode = document.getElementById("id_delivery_postal_code");
+        const deliveryDate = document.getElementById("id_delivery_date");
+        const deliveryTime = document.getElementById("id_delivery_time");
+
+        // the <p> that as_p wraps around each field
+        const deliveryRows = [deliveryAddress, deliveryPostalCode, deliveryDate, deliveryTime]
+            .map((field) => field.closest("p"));
+
+        const showDeliveryFields = () => {
+            // These fields only apply to delivery
+            const hidden = deliveryMethod.value !== "delivery";
+            deliveryRows.forEach((row) => { row.hidden = hidden; });
+        };
 
         const updateDeliveryFields = () => {
+            showDeliveryFields();
             if (deliveryMethod.value === "pickup" || deliveryMethod.value === "") {
                 deliveryAddress.value = "";
                 deliveryPostalCode.value = "";
+                deliveryDate.value = "";
+                deliveryTime.value = "";
             } else {
                 deliveryAddress.value = "{{ customer_address|escapejs }}";
                 deliveryPostalCode.value = "{{ customer_postal_code|escapejs }}";
             }
         };
         deliveryMethod.addEventListener("change", updateDeliveryFields);
+        showDeliveryFields(); // on first load (without wiping a re-shown form's values)
     </script>
 {% endblock %}

@@ -1,3 +1,5 @@
+from itertools import groupby
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -8,8 +10,8 @@ from accounts.decorators import staff_required
 from catalogue.models import Category
 from ml.predictor import predict_price
 
-from .forms import InspectionForm, QuoteForm, SellForm
-from .models import Consignment
+from .forms import InspectionForm, QuoteForm, RelistForm, SellForm
+from .models import Consignment, PricingSetting
 
 @login_required
 def sell(request):
@@ -53,6 +55,14 @@ def sell(request):
     )
 
 
+def readable_answers(answers):
+    # convert snake_case to capitalized words for display
+    return [
+        (name.replace("_", " ").capitalize(), str(value).replace("_", " ").capitalize())
+        for name, value in answers.items()
+    ]
+
+
 @login_required
 def quote(request, pk):
     consignment = get_object_or_404(
@@ -83,6 +93,8 @@ def quote(request, pk):
         "consignments/quote.html",
         {
             "consignment": consignment,
+            "specs": readable_answers(consignment.specs_answers),
+            "conditions": readable_answers(consignment.condition_answers),
             "form": form if consignment.status == "quoted" else None,
             "seller_payout": (
                 payout_price
@@ -97,9 +109,10 @@ def quote(request, pk):
 
 @login_required
 def my_product(request):
+    Consignment.expire_overdue_listings()
     consignments = (
         request.user.consignments
-        .select_related("category", "inspection")
+        .select_related("category", "inspection", "product")
         .order_by("-id")
     )
 
@@ -122,20 +135,82 @@ def my_product(request):
                 consignment.accept_revised_price()
                 messages.success(request, "Revised price accepted.")
             elif action == "retrieve":
-                consignment.decline_revised_price()
-                messages.success(request, "Product marked for return to owner.")
+                consignment.retrieve_in_store()
+                messages.success(request, "Product marked to be retrieved in store.")
             else:
                 messages.error(request, "Invalid product action.")
         except ValidationError as error:
             messages.error(request, str(error))
         return redirect("consignments:my_product")
 
+    # higher number = shown nearer the top; later stage of the selling flow ranks higher
+    stage_rank = {
+        "quoted": 0, "agreed": 1, "received": 2, "listed": 3, "sold": 4,
+        "paid": 5, "retrieve_in_store": 6, "returned": 7,
+        "expired": 98,        # the seller needs to act on these two, so they come first
+        "revised_price": 99,
+    }
+    # same rank -> newest consignment first
+    sorted_consignments = sorted(
+        consignments,
+        key=lambda c: (stage_rank[c.status], c.created_at),
+        reverse=True,
+    )
+
+    # sorted list is already in status order, so groupby puts each status together
+    status_groups = [
+        (items[0].get_status_display(), items)
+        for items in (list(group) for _, group in groupby(sorted_consignments, key=lambda c: c.status))
+    ]
+
     return render(
         request,
         "consignments/my_product.html",
+        {"status_groups": status_groups},
+    )
+
+
+@login_required
+def relist(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, seller=request.user)
+    if consignment.status != "expired":
+        messages.error(request, "Only expired products can be relisted.")
+        return redirect("consignments:my_product")
+
+    form = RelistForm(consignment, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        consignment.relist(form.cleaned_data["new_price"])
+        messages.success(request, "Product relisted for sale.")
+        return redirect("consignments:my_product")
+
+    return render(request, "consignments/relist.html", {"consignment": consignment, "form": form})
+
+
+@login_required
+def withdraw(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, seller=request.user)
+    if consignment.status != "listed":
+        messages.error(request, "Only listed products can be withdrawn early.")
+        return redirect("consignments:my_product")
+
+    if request.method == "POST": #the "Agree to withdraw and pay a penalty" button
+        try:
+            consignment.withdraw_early()
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+        else:
+            messages.success(request, "Product withdrawn. You can retrieve it in store.")
+        return redirect("consignments:my_product")
+
+    setting = PricingSetting.get()
+    return render(
+        request,
+        "consignments/withdraw.html",
         {
-            "listed_consignments": consignments.filter(status="listed"),
-            "consignments": consignments.exclude(status="listed"),
+            "consignment": consignment,
+            "penalty": consignment.early_withdrawal_penalty,
+            "penalty_percent": setting.early_withdrawal_fee * 100,
+            "listing_days": setting.listing_days,
         },
     )
 
@@ -164,7 +239,6 @@ def inspect(request, pk):
         form = InspectionForm(consignment)
 
     return render(request, "consignments/inspect.html", {"consignment": consignment, "form": form})
-
 @staff_required
 @require_POST
 def mark_received(request, pk):

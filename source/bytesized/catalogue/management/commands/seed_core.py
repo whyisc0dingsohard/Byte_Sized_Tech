@@ -6,13 +6,13 @@ from catalogue.models import Category
 # separately by the sell form, so they are not repeated here.
 # "str" = free text, "int" = whole number, a list = fixed choices.
 CATEGORIES = {
-    "Processors": {
+    "Processor": {
         "socket": "str",
         "cores": "int",
         "threads": "int",
         "integrated_graphics": ["Yes", "No"],
     },
-    "Graphics Cards": {
+    "Graphics Card": {
         "chipset_maker": ["Nvidia", "AMD", "Intel"],
         "vram_gb": "int",
         "memory_type": ["GDDR5", "GDDR6", "GDDR6X", "GDDR7"],
@@ -30,29 +30,29 @@ CATEGORIES = {
         "interface": ["NVMe", "SATA"],
         "form_factor": ["M.2 2280", "2.5-inch", "3.5-inch"],
     },
-    "PC Cases": {
+    "PC Case": {
         "case_type": ["Mini tower", "Mid tower", "Full tower"],
         "motherboard_support": ["Mini-ITX", "Micro-ATX", "ATX", "E-ATX"],
         "side_panel": ["Tempered glass", "Mesh", "Solid"],
         "colour": "str",
     },
-    "CPU Coolers": {
+    "CPU Cooler": {
         "cooler_type": ["Air", "AIO liquid"],
         "size_mm": "int",  # radiator length for AIO, fan size for air
         "lighting": ["None", "RGB", "ARGB"],
     },
-    "Motherboards": {
+    "Motherboard": {
         "socket": "str",
         "chipset": "str",
         "form_factor": ["Mini-ITX", "Micro-ATX", "ATX", "E-ATX"],
         "memory_type": ["DDR4", "DDR5"],
     },
-    "PC Case Fans": {
+    "PC Case Fan": {
         "size_mm": "int",
         "quantity": "int",
         "lighting": ["None", "RGB", "ARGB"],
     },
-    "Monitors": {
+    "Monitor": {
         "screen_size_inch": "int",
         "resolution": ["1920x1080 (Full HD)", "2560x1440 (QHD)", "3440x1440 (Ultrawide QHD)", "3840x2160 (4K)", "5120x1440 (Super Ultrawide)"],
         "refresh_rate_hz": "int",

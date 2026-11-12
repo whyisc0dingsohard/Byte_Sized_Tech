@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import (
@@ -10,34 +11,12 @@ from django.utils import timezone
 from django.db import models, transaction
 
 
-def _inspection_photo_path(instance, filename, position):
-    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    suffix = f".{extension}" if extension else ""
-    return f"consignment/{instance.consignment.pk}_{position}{suffix}"
+def inspection_main_photo_path(instance, filename):
+    return f"consignment/{instance.consignment.pk}_main_{filename}"
 
 
-def inspection_photo_front_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "front")
-
-
-def inspection_photo_back_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "back")
-
-
-def inspection_photo_left_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "left")
-
-
-def inspection_photo_right_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "right")
-
-
-def inspection_photo_top_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "top")
-
-
-def inspection_photo_bottom_path(instance, filename):
-    return _inspection_photo_path(instance, filename, "bottom")
+def inspection_other_photo_path(instance, filename):
+    return f"consignment/{instance.inspection.consignment.pk}_{filename}"
 
 
 class PricingSetting(models.Model): #a one row table that stores the pricing settings for the consignments
@@ -56,6 +35,10 @@ class PricingSetting(models.Model): #a one row table that stores the pricing set
     )
     storage_fee_per_week = models.PositiveIntegerField(default=5)
     return_days = models.PositiveIntegerField(default=7)
+    warranty_days_a = models.PositiveIntegerField(default=180) #warranty length by inspection grade (6 months, 3 months, 30 days)
+    warranty_days_b = models.PositiveIntegerField(default=90)
+    warranty_days_c = models.PositiveIntegerField(default=30)
+    decision_days = models.PositiveIntegerField(default=30) #days a seller has to decide on an expired listing
 
     def save(self, *args, **kwargs):
         self.pk = 1   # only one row can ever exist
@@ -65,6 +48,9 @@ class PricingSetting(models.Model): #a one row table that stores the pricing set
     def get(cls):
         setting, _ = cls.objects.get_or_create(pk=1)   # creates it with the defaults if missing
         return setting
+
+    def warranty_days_for(self, grade):
+        return {"A": self.warranty_days_a, "B": self.warranty_days_b, "C": self.warranty_days_c}[grade]
 
 
 class Consignment(models.Model):
@@ -96,9 +82,10 @@ class Consignment(models.Model):
         ("received", "Received"),
         ("revised_price", "Revised price"),
         ("listed", "Listed"),
+        ("expired", "Expired"),
         ("sold", "Sold"),
         ("paid", "Paid"),
-        ("return_to_owner", "Return to owner"),
+        ("retrieve_in_store", "Retrieve in store"),
         ("returned", "Returned"),
     ]
 
@@ -144,6 +131,9 @@ class Consignment(models.Model):
         max_length=20,
         choices=STATUS_CHOICES,
         default="quoted",
+    )
+    withdrawal_penalty = models.DecimalField( #set when the seller withdraws a listed item early
+        max_digits=10, decimal_places=2, blank=True, null=True
     )
     created_at = models.DateTimeField(auto_now_add=True)
     received_at = models.DateTimeField(null=True, blank=True)
@@ -205,13 +195,74 @@ class Consignment(models.Model):
             self.save(update_fields=["agreed_price"])
             self.list_for_sale()
 
-    def decline_revised_price(self):
-        if self.status != "revised_price":
-            raise ValidationError("item is not on status revised_price")
+    def retrieve_in_store(self):
+        # the seller chooses to take the item back, from a revised price or an expired listing
+        if self.status not in ("revised_price", "expired"):
+            raise ValidationError("item is not on status revised_price or expired")
 
-        with transaction.atomic(): #changes all or nothing 
-            self.status = "return_to_owner"
+        with transaction.atomic(): #changes all or nothing
+            self.status = "retrieve_in_store"
             self.save(update_fields=["status"])
+
+    last_expiry_check = None #when this server last ran the check below
+
+    @classmethod
+    def expire_overdue_listings(cls):
+        # every listed item whose listing time is up becomes expired (called by the views on each visit)
+        now = timezone.now()
+        if cls.last_expiry_check and (now - cls.last_expiry_check).total_seconds() < 60:
+            return #checked less than a minute ago, so skip the database
+        cls.last_expiry_check = now
+
+        cls.objects.filter(
+            status="listed",
+            product__expires_at__lte=timezone.now(),
+        ).update(status="expired")
+
+    @property
+    def decision_days_left(self):
+        # days left for the seller to decide, counted from the moment the listing expired
+        deadline = self.product.expires_at + timedelta(days=PricingSetting.get().decision_days)
+        return max((deadline - timezone.now()).days, 0)
+
+    def relist(self, new_price):
+        if self.status != "expired":
+            raise ValidationError("item is not on status expired")
+        if new_price <= 0 or new_price >= self.agreed_price:
+            raise ValidationError("New price must be above 0 and lower than the current price.")
+
+        with transaction.atomic(): #changes all or nothing
+            now = timezone.now()
+            self.agreed_price = new_price
+            self.status = "listed"
+            self.save(update_fields=["agreed_price", "status"])
+            self.product.listed_at = now #the days listed count starts again
+            self.product.expires_at = now + timedelta(days=PricingSetting.get().listing_days)
+            self.product.save(update_fields=["listed_at", "expires_at"])
+
+    @property
+    def commission_amount(self):
+        return (self.agreed_price * self.commission_rate).quantize(Decimal("0.01"))
+
+    @property
+    def seller_payout(self):
+        return self.agreed_price - self.commission_amount
+
+    @property
+    def early_withdrawal_penalty(self):
+        # the cost of withdrawing early: the early withdrawal fee rate applied to the agreed price
+        fee_rate = Decimal(str(PricingSetting.get().early_withdrawal_fee))
+        return (self.agreed_price * fee_rate).quantize(Decimal("0.01"))
+
+    def withdraw_early(self):
+        # the seller takes a listed item off sale before it sells and accepts the penalty
+        withdrawn = Consignment.objects.filter( #only if it is still on sale, so a buyer who pays first wins
+            pk=self.pk,
+            status="listed",
+            product__expires_at__gt=timezone.now(),
+        ).update(status="retrieve_in_store", withdrawal_penalty=self.early_withdrawal_penalty)
+        if not withdrawn:
+            raise ValidationError("item is not on sale any more")
 
     def product_paid(self):
         self.status = "sold"
@@ -247,21 +298,13 @@ class Inspection(models.Model):
     grade = models.CharField(max_length=4, choices=GRADE_CHOICES)
     notes = models.TextField(blank=True)
     inspected_at = models.DateTimeField(auto_now_add=True)
-    photo_front = models.ImageField(
-        upload_to=inspection_photo_front_path,
+    main_photo = models.ImageField(upload_to=inspection_main_photo_path)
+
+
+class InspectionPhoto(models.Model): #optional extra photos, as many as the inspector uploads
+    inspection = models.ForeignKey(
+        Inspection,
+        on_delete=models.CASCADE,
+        related_name="other_photos",
     )
-    photo_back = models.ImageField(
-        upload_to=inspection_photo_back_path,
-    )
-    photo_left = models.ImageField(
-        upload_to=inspection_photo_left_path,
-    )
-    photo_right = models.ImageField(
-        upload_to=inspection_photo_right_path,
-    )
-    photo_top = models.ImageField(
-        upload_to=inspection_photo_top_path,
-    )
-    photo_bottom = models.ImageField(
-        upload_to=inspection_photo_bottom_path,
-    )
+    image = models.ImageField(upload_to=inspection_other_photo_path)
