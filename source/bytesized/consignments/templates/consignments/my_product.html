@@ -29,6 +29,9 @@
                             {% else %}
                                 <p class="my-product__agreed">Agreed price: {% if consignment.agreed_price %}${{ consignment.agreed_price|floatformat:2 }}{% else %}-{% endif %}</p>
                             {% endif %}
+                            {% if consignment.agreed_price %}
+                                <p>You will receive: ${{ consignment.seller_payout|floatformat:2 }}, paid by {{ payout_text }}</p>
+                            {% endif %}
 
                             {% if consignment.status == "expired" %}
                                 <p class="my-product__revised">Listing expired. {{ consignment.decision_days_left }} day{{ consignment.decision_days_left|pluralize }} left to decide.</p>
