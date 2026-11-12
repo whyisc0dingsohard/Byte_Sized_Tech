@@ -12,8 +12,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from django.core.exceptions import ValidationError
+from accounts.decorators import staff_required
 
-from .forms import CheckoutForm
+from .forms import CheckoutForm, DeliveryDateForm
 from consignments.models import Consignment, PricingSetting
 
 from .models import Cart, Order, Product
@@ -367,3 +369,37 @@ def checkout_pay(request):
             "customer_postal_code": initial["delivery_postal_code"],
         },
     )
+
+@staff_required
+def staff_orders(request):
+    orders = (
+        Order.objects.exclude(status="delivered")
+        .select_related("product", "buyer")
+        .order_by("order_at")
+    )
+    return render(request, "catalogue/staff_orders.html", {"orders": orders, "date_form": DeliveryDateForm()})
+
+
+@staff_required
+@require_POST
+def update_order(request, pk):
+    order = get_object_or_404(Order, pk=pk)
+    action = request.POST.get("action")
+    try:
+        if action == "pack":
+            order.mark_packed()
+        elif action == "deliver":
+            form = DeliveryDateForm(request.POST)
+            if not form.is_valid():
+                messages.error(request, "Enter a delivery date and time that isn't in the past.")
+                return redirect("catalogue:staff_orders")
+            order.mark_delivering(form.cleaned_data["delivery_date_time"])
+        elif action == "complete":
+            order.mark_delivered()
+        else:
+            messages.error(request, "Invalid order action.")
+            return redirect("catalogue:staff_orders")
+        messages.success(request, f"Order {order.pk} is now {order.get_status_display().lower()}.")
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    return redirect("catalogue:staff_orders")

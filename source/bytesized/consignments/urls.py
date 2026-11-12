@@ -13,4 +13,5 @@ urlpatterns = [
     path("my_product/withdraw/<int:pk>/", views.withdraw, name="withdraw"),
     path("staff/inspect/<int:pk>/", views.inspect, name="inspect"),
     path("staff/receive/<int:pk>/", views.mark_received, name="mark_received"),
+    path("staff/return/<int:pk>/", views.mark_returned, name="mark_returned"),
 ]
