@@ -132,6 +132,26 @@ def product_list(request):
     )
 
 
+def help_page(request):
+    # open to everyone, no login. Every number comes from the pricing settings, so the page stays correct if they change
+    setting = PricingSetting.get()
+    return render(
+        request,
+        "catalogue/help.html",
+        {
+            "commission_percent": setting.commission_rate * 100,
+            "penalty_percent": setting.early_withdrawal_fee * 100,
+            "listing_days": setting.listing_days,
+            "return_days": setting.return_days,
+            "grades": [
+                ("A", setting.warranty_days_a, "Excellent condition. Looks and works like new, with at most very light signs of use."),
+                ("B", setting.warranty_days_b, "Good condition. Works fully, with minor cosmetic wear such as small scratches or scuffs."),
+                ("C", setting.warranty_days_c, "Fair condition. Works, with clear cosmetic wear or signs of age. Priced lower to match."),
+            ],
+        },
+    )
+
+
 def product_detail(request, pk):
     Consignment.expire_overdue_listings()
     product = get_object_or_404(

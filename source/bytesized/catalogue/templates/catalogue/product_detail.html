@@ -37,6 +37,8 @@
                 <p>Condition grade: {{ consignment.inspection.grade }}</p>
             {% endif %}
 
+            <p><a href="{% url 'catalogue:help' %}">What do the grades and warranty mean?</a></p>
+
             {% if not available %}
                 <p><strong>This product is no longer available.</strong></p>
             {% elif user.is_authenticated %}

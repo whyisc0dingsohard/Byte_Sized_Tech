@@ -8,6 +8,7 @@ app_name = "catalogue"
 urlpatterns = [
     path("", views.product_list, name="home"),
     path("product/<int:pk>/", views.product_detail, name="product_detail"),
+    path("help/", views.help_page, name="help"),
     path("search/", views.search, name="search"),
     path("search/suggest/", views.search_suggestions, name="search_suggestions"),
     path("cart/", views.cart, name="cart"),

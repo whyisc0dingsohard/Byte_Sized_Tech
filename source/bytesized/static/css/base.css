@@ -1545,3 +1545,43 @@ button:disabled:hover {
 .staff-form > p:first-of-type {
     margin-top: 0;
 }
+
+/* -- Help page: each question opens to show its answer (plain <details>, no script) -- */
+.faq__group {
+    margin: 2rem 0 1rem;
+}
+
+.faq__item {
+    background: var(--brand-soft);
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    text-align: left;
+}
+
+.faq__item summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.25rem 1.5rem;
+    font-weight: bold;
+    cursor: pointer;
+    list-style: none; /* hides the default arrow */
+}
+
+.faq__item summary::-webkit-details-marker {
+    display: none;
+}
+
+.faq__item summary::after {
+    content: "+";
+    font-size: 1.5rem;
+    margin-left: 1rem;
+}
+
+.faq__item[open] summary::after {
+    content: "\2212"; /* minus sign */
+}
+
+.faq__answer {
+    padding: 0 1.5rem 1.25rem;
+}
