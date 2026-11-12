@@ -18,4 +18,6 @@ urlpatterns = [
     path("staff/reminders/<int:pk>/done/", views.mark_reminded, name="mark_reminded"),
     path("staff/photos/", views.manage_photos, name="manage_photos"),
     path("staff/photos/<int:pk>/", views.update_photos, name="update_photos"),
+    path("staff/payouts/", views.payouts, name="payouts"),
+    path("staff/payouts/<int:pk>/paid/", views.mark_paid, name="mark_paid"),
 ]

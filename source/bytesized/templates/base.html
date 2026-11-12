@@ -76,6 +76,8 @@
                     {% if user.is_manager %}
                         <a href="{% url 'consignments:manage_photos' %}"
                            {% if view == 'consignments:manage_photos' or view == 'consignments:update_photos' %}class="active"{% endif %}>Product photos</a>
+                        <a href="{% url 'consignments:payouts' %}"
+                           {% if view == 'consignments:payouts' %}class="active"{% endif %}>Payouts</a>
                     {% endif %}
                     <a href="{% url 'catalogue:home' %}"
                        {% if view == 'catalogue:home' %}class="active"{% endif %}>View catalogue</a>

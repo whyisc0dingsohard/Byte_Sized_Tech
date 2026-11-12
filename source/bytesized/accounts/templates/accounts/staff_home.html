@@ -45,6 +45,10 @@
                 <span class="staff-tile__count">{{ counts.listed_products }}</span>
                 <span class="staff-tile__label">Listed products (photos)</span>
             </a>
+            <a class="staff-tile" href="{% url 'consignments:payouts' %}">
+                <span class="staff-tile__count">{{ counts.payouts_due }}</span>
+                <span class="staff-tile__label">Payouts due</span>
+            </a>
         {% endif %}
     </div>
 

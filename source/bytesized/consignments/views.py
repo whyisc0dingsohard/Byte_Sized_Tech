@@ -315,3 +315,20 @@ def update_photos(request, pk):
         form = PhotoUpdateForm(instance=inspection)
 
     return render(request, "consignments/update_photos.html", {"consignment": consignment, "form": form})
+
+
+@manager_required
+def payouts(request):
+    return render(request, "consignments/payouts.html", {"consignments": Consignment.ready_for_payout()})
+
+
+@manager_required
+@require_POST
+def mark_paid(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, status="sold")
+    try:
+        consignment.mark_paid()
+        messages.success(request, f"Paid ${consignment.seller_payout} to {consignment.seller.username} for consignment {consignment.pk}.")
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    return redirect("consignments:payouts")

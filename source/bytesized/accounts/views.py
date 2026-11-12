@@ -112,6 +112,7 @@ def staff_home(request):
         "refunds_to_pay": ReturnRequest.objects.filter(status="collected").count(),
         "claims_to_review": WarrantyClaim.objects.exclude(status="resolved").count(),
         "listed_products": Consignment.objects.filter(status="listed").count(),
+        "payouts_due": len(Consignment.ready_for_payout()),
     }
 
     rec_model = model_info() #summary of the recommendation model, or None if not trained yet
