@@ -8,6 +8,7 @@ from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from accounts.decorators import staff_required, manager_required
+from accounts.models import CustomerProfile
 from catalogue.models import Category
 from ml.predictor import predict_price
 
@@ -56,6 +57,14 @@ def sell(request):
     )
 
 
+def payout_text(user):
+    """How the seller is paid, from their profile, e.g. "PayNow to 81234567". Cash if they have not set one."""
+    profile = CustomerProfile.objects.filter(user=user).first()
+    if profile is None or profile.payout_method == "cash":
+        return "Cash"
+    return f"{profile.get_payout_method_display()} to {profile.payout_number}"
+
+
 def readable_answers(answers):
     # convert snake_case to capitalized words for display
     return [
@@ -89,11 +98,15 @@ def quote(request, pk):
         payout_price = consignment.suggested_price
     else: #already agreed, so base payout on the price the seller agreed to
         payout_price = consignment.agreed_price
+    setting = PricingSetting.get() #the terms shown before the seller agrees
     return render(
         request,
         "consignments/quote.html",
         {
             "consignment": consignment,
+            "listing_days": setting.listing_days,
+            "penalty_percent": setting.early_withdrawal_fee * 100,
+            "payout_text": payout_text(request.user),
             "specs": readable_answers(consignment.specs_answers),
             "conditions": readable_answers(consignment.condition_answers),
             "form": form if consignment.status == "quoted" else None,
@@ -167,7 +180,7 @@ def my_product(request):
     return render(
         request,
         "consignments/my_product.html",
-        {"status_groups": status_groups},
+        {"status_groups": status_groups, "payout_text": payout_text(request.user)},
     )
 
 

@@ -24,3 +24,10 @@ class CustomerProfileForm(forms.ModelForm):
             "address_line",
             "postal_code",
         )
+        labels = {
+            "sms_reminders": "Send me SMS reminders",
+            "payout_method": "Payout method",
+            "payout_number": "PayNow or PayLah number",
+            "address_line": "Address",
+        }
+        widgets = {"payout_method": forms.RadioSelect} 

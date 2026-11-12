@@ -85,6 +85,27 @@
         </div>
     </div>
 
+    {% if similar %} {# picked by the recommendation model: products like this one #}
+        <section class="product-section">
+            <h2>Similar products</h2>
+            <div class="product-row__track">
+                {% for other in similar %}
+                    <article class="product-card">
+                        <span class="grade-badge grade-badge--{{ other.consignment.inspection.grade }}">{{ other.consignment.inspection.grade }}</span>
+                        <a href="{% url 'catalogue:product_detail' other.pk %}?src=rec">
+                            {% if other.main_photo %}
+                                <img class="product-card__image" src="{{ other.main_photo.url }}" alt="">
+                            {% endif %}
+                            <span class="product-card__title">{{ other.consignment.brand|upper }} {{ other.consignment.model_name }}</span>
+                        </a>
+                        <p class="product-card__price">${{ other.price|floatformat:2 }}{% if other.discount_percent %} <span class="product-discount">{{ other.discount_percent }}% off</span>{% endif %}</p>
+                        <p class="product-card__days">{{ other.days_left }} day{{ other.days_left|pluralize }} left</p>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     <script>
         // Clicking a tab button shows its panel and hides the others.
         document.querySelectorAll(".tab-button").forEach(function (button) {

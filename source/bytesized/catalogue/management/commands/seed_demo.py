@@ -19,6 +19,11 @@ What this demo covers (current capabilities):
   * four orders, one for each order status (paid, packed, delivering, delivered),
     made by buyers with delivery and pickup, behind the sold and paid products;
     each buyer sees theirs on the My Orders page
+  * three return requests so Buy History shows each stage: aisha's pickup being arranged,
+    jason's dropped off and collected, and jason's refunded. jason's Corsair frame (demo-041)
+    is delivered with no return, so he can lodge one himself
+  * two more delivered products for jason: demo-046 has an open warranty and no claim, so he
+    can raise one, and demo-047 has a warranty claim that was rejected, with the reason
 
 WHAT IS STILL MISSING (not built yet, so not demoed):
   * staff pages that move an order along (packed -> delivering -> delivered) and set
@@ -30,8 +35,8 @@ WHAT IS STILL MISSING (not built yet, so not demoed):
     sets it directly
   * Consignment.apply_inspection(): the inspect view still does this inline
   * product detail page, search, filters and sort on the catalogue
-  * recommendations (ml/recommender.py), BrowsingEvent, and the real price model
-    (predict_price is a stub that only uses the condition answers)
+  * retraining the recommendation model on real browsing events (the staff Retrain
+    button is shown but pending)
   * staff pages for packing, shipping, delivery and support
   * what happens when a seller does not answer an expired listing within decision_days
     (and the storage fee for it)
@@ -51,7 +56,7 @@ from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
 from catalogue.forms import SLOT_STARTS
-from catalogue.models import Cart, Category, Order, Product
+from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, WarrantyClaim
 from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
@@ -130,6 +135,35 @@ CUSTOMERS = [
 
 from catalogue.seed_data import ITEMS  # noqa: E402  (the demo product list)
 
+# Return requests on delivered orders, one for each way a return can look on Buy History.
+# requested / scheduled (pickup day) / collected / refunded: days after delivery (None = not yet).
+RETURNS = {
+    # aisha, delivered 2 days ago: pickup at her address booked for 3 days from now (5 days after delivery), still arranging
+    "demo-016": {"reason": "faulty", "details": "Side panel does not close properly.", "method": "pickup",
+                 "requested": 1, "scheduled": 5, "collected": None, "refunded": None},
+    # jason, delivered 20 days ago: dropped off at the store and collected, refund not paid yet
+    "demo-042": {"reason": "not_as_described", "details": "", "method": "dropoff",
+                 "requested": 2, "scheduled": None, "collected": 4, "refunded": None},
+    # jason, delivered 200 days ago: picked up from his address and refunded
+    "demo-043": {"reason": "changed_mind", "details": "", "method": "pickup",
+                 "requested": 1, "scheduled": 3, "collected": 3, "refunded": 5},
+}
+
+# Warranty claims on delivered orders. submitted / resolved: days after delivery.
+# Browsing history so the "Recommended for you" row shows for these customers.
+# Each looks at listed products in these categories over the last few days, favourite brands first.
+BROWSING = {
+    "jason": {"categories": ["CPU Cooler", "PC Case"], "brands": ["corsair"]},  # builds PCs, likes Corsair
+    "aisha": {"categories": ["Graphics Card", "Monitor"], "brands": ["msi"]},   # gamer
+}
+
+WARRANTY_CLAIMS = {
+    # jason, delivered 30 days ago: a claim the seller rejected, with the reason shown to him
+    "demo-047": {"fault": "hardware", "details": "The pump makes a loud grinding noise.", "submitted": 5,
+                 "status": "resolved", "outcome": "rejected", "resolved": 9,
+                 "response": "Our check found liquid damage from misuse, which the warranty does not cover."},
+}
+
 # ------------------------------------------------------------------ command
 class Command(BaseCommand):
     help = "Create demo customers and consignments at every stage. Safe to run more than once."
@@ -145,6 +179,9 @@ class Command(BaseCommand):
             self.seed_item(index, item, users, commission)
 
         self.seed_carts(users)
+        self.seed_returns()
+        self.seed_warranty_claims()
+        self.seed_browsing(users)
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
         for status, label in Consignment.STATUS_CHOICES:
@@ -200,6 +237,65 @@ class Command(BaseCommand):
             cart, _ = Cart.objects.get_or_create(user=users[username])
             cart.products.add(*products)  # adding twice does nothing, so this is safe to re-run
             self.stdout.write(f"cart ready: {username} ({cart.products.count()} items)")
+
+    # ---- returns -------------------------------------------------------
+    def seed_returns(self):
+        for serial, spec in RETURNS.items():
+            order = Order.objects.filter(product__consignment__serial_number=serial, status="delivered").first()
+            if order is None or hasattr(order, "return_request"):  # missing order, or already seeded
+                continue
+            delivered = order.completed_date_time
+            collected = spec["collected"]
+            refunded = spec["refunded"]
+            ReturnRequest.objects.create(
+                order=order, reason=spec["reason"], details=spec["details"], return_method=spec["method"],
+                scheduled_return_date=(
+                    timezone.localtime(delivered).date() + timedelta(days=spec["scheduled"])
+                    if spec["scheduled"] else None
+                ),
+                status="paid" if refunded else "collected" if collected else "arranging",
+                requested_at=delivered + timedelta(days=spec["requested"]),
+                collected_at=delivered + timedelta(days=collected) if collected else None,
+                refunded_at=delivered + timedelta(days=refunded) if refunded else None,
+            )
+            self.stdout.write(f"created return: {serial}")
+
+    # ---- browsing (for recommendations) -------------------------------
+    def seed_browsing(self, users):
+        now = timezone.now()
+        for username, taste in BROWSING.items():
+            user = users[username]
+            if BrowsingEvent.objects.filter(user=user).exists():  # already seeded, or they have browsed themselves
+                continue
+            products = sorted(
+                Product.objects.filter(
+                    consignment__status="listed", consignment__category__name__in=taste["categories"],
+                ).exclude(consignment__seller=user).select_related("consignment__category"),
+                key=lambda product: product.consignment.brand not in taste["brands"],  # favourite brands first
+            )[:8]
+            for days_ago, product in enumerate(products):
+                BrowsingEvent.objects.create(
+                    user=user, product=product, event_type="view",
+                    category=product.consignment.category.name, brand=product.consignment.brand,
+                    price=product.price, discount_percent=product.discount_percent,
+                    created_at=now - timedelta(days=days_ago),
+                )
+            self.stdout.write(f"created browsing: {username} ({len(products)} views)")
+
+    # ---- warranty claims -----------------------------------------------
+    def seed_warranty_claims(self):
+        for serial, spec in WARRANTY_CLAIMS.items():
+            order = Order.objects.filter(product__consignment__serial_number=serial, status="delivered").first()
+            if order is None or hasattr(order, "warranty_claim"):  # missing order, or already seeded
+                continue
+            delivered = order.completed_date_time
+            WarrantyClaim.objects.create(
+                order=order, fault=spec["fault"], details=spec["details"],
+                status=spec["status"], outcome=spec["outcome"], response=spec["response"],
+                submitted_at=delivered + timedelta(days=spec["submitted"]),
+                resolved_at=delivered + timedelta(days=spec["resolved"]),
+            )
+            self.stdout.write(f"created warranty claim: {serial}")
 
     # ---- consignments --------------------------------------------------
     def seed_item(self, index, item, users, commission):

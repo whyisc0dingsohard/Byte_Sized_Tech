@@ -330,4 +330,21 @@ ITEMS += [
      "suggested": "130.00", "agreed": "120.00",
      "inspection": {"grade": "A", "notes": "SMART health 96 percent.", "photos_from": "demo-032"},
      "order": delivered_to("priya", 10)},
+    # bought by jason, delivered 15 days ago: grade B, return window closed but warranty open with no claim yet
+    {"serial": "demo-046", "seller": "wei_ming", "category": "PC Case",
+     "brand": "nzxt", "model": "h5 flow compact mid-tower",
+     "specs": {"case_type": "Mid tower", "motherboard_support": "ATX",
+               "side_panel": "Tempered glass", "colour": "Black"},
+     "cond": FAIR, "handover": "drop_off", "slot": "10:00-12:00", "status": "paid",
+     "suggested": "90.00", "agreed": "85.00",
+     "inspection": {"grade": "B", "notes": "Light scuffs on the front panel.", "photos_from": "demo-022"},
+     "order": delivered_to("jason", 15)},
+    # bought by jason, delivered 30 days ago: grade B, warranty open, and a claim that was rejected
+    {"serial": "demo-047", "seller": "priya", "category": "CPU Cooler",
+     "brand": "arctic", "model": "liquid freezer ii 240",
+     "specs": {"cooler_type": "AIO liquid", "size_mm": 240, "lighting": "None"},
+     "cond": FAIR, "handover": "drop_off", "slot": "12:00-14:00", "status": "paid",
+     "suggested": "70.00", "agreed": "65.00",
+     "inspection": {"grade": "B", "notes": "Small dent on the radiator.", "photos_from": "demo-034"},
+     "order": delivered_to("jason", 30)},
 ]

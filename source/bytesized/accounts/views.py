@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
@@ -8,6 +10,8 @@ from django.shortcuts import redirect, render
 from .forms import CustomerProfileForm, CustomerSignUpForm
 from .models import CustomerProfile
 from consignments.models import Consignment
+from catalogue.models import BrowsingEvent
+from ml.recommender import model_info
 from .decorators import staff_required
 
 
@@ -97,6 +101,12 @@ def staff_home(request):
         status = "received"
     ).order_by("handover_day")
 
-    return render(request, 
-                  "accounts/staff_home.html", 
-                  {"to_receive": to_receive, "to_inspect": to_inspect, "to_return": to_return})
+    rec_model = model_info() #summary of the recommendation model, or None if not trained yet
+    if rec_model:
+        rec_model["trained_at"] = datetime.fromisoformat(rec_model["trained_at"])
+        rec_model["new_events"] = BrowsingEvent.objects.filter(created_at__gt=rec_model["trained_at"]).count()
+
+    return render(request,
+                  "accounts/staff_home.html",
+                  {"to_receive": to_receive, "to_inspect": to_inspect, "to_return": to_return,
+                   "rec_model": rec_model, "events_logged": BrowsingEvent.objects.count()})

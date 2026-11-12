@@ -76,6 +76,8 @@ button,
     font-size: 0.9rem;
     font-weight: bold;
     text-decoration: none;
+    text-align: center; /* centres the words, also when a button is stretched wider than its text */
+    display: inline-block; /* so a link styled as a button centres its words like a <button> does */
     cursor: pointer;
 }
 
@@ -526,6 +528,13 @@ button:hover,
     color: var(--muted);
 }
 
+/* Why a product is in the "Recommended for you" row, e.g. "CORSAIR, a brand you like" */
+.product-card__reason {
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: var(--brand);
+}
+
 /* Cart page: the photo gets a "Product Sold" banner across it when the item can no longer be bought */
 .cart-item__photo {
     position: relative;
@@ -778,6 +787,12 @@ span.cart-item__check {
 
 .quote-card--price {
     border-left-color: var(--brand);
+}
+
+/* A single centred column, for form-like pages (quote, profile) */
+.centered-page {
+    max-width: 640px;
+    margin: 0 auto;
 }
 
 .quote-card__title {
@@ -1068,6 +1083,58 @@ button:disabled:hover {
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     font: inherit;
+}
+
+/* Return reason, return method, warranty fault and payout method: each radio shows as a whole button to toggle, the chosen one filled in. The circle
+   is hidden but still there, so the keyboard and screen readers work as usual */
+#id_reason,
+#id_return_method,
+#id_fault,
+#id_payout_method {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+#id_reason label,
+#id_return_method label,
+#id_fault label,
+#id_payout_method label {
+    position: relative;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--brand);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--brand);
+    font-size: 0.9rem;
+    text-align: center;
+    cursor: pointer;
+}
+
+#id_reason input,
+#id_return_method input,
+#id_fault input,
+#id_payout_method input {
+    position: absolute;
+    opacity: 0;
+}
+
+#id_reason label:has(input:checked),
+#id_return_method label:has(input:checked),
+#id_fault label:has(input:checked),
+#id_payout_method label:has(input:checked) {
+    background: var(--brand);
+    color: white;
+}
+
+#id_reason label:has(input:focus-visible),
+#id_return_method label:has(input:focus-visible),
+#id_fault label:has(input:focus-visible),
+#id_payout_method label:has(input:focus-visible) {
+    outline: 2px solid var(--brand-dark);
+    outline-offset: 2px;
 }
 
 /* -- Table (staff home page only) -- */

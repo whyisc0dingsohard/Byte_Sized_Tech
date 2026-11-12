@@ -192,3 +192,117 @@ class Order(models.Model):
     def in_warranty_window(self):
         ends = self.warranty_window_ends
         return ends is not None and timezone.now() < ends
+
+
+class ReturnRequest(models.Model):
+    REASON_CHOICES = [
+        ("not_as_described", "Item not as described"),
+        ("faulty", "Faulty or not working"),
+        ("changed_mind", "Changed my mind"),
+        ("other", "Other"),
+    ]
+    STATUS_CHOICES = [
+        ("arranging", "Arranging collection date / delivery to store"),
+        ("collected", "Collected"),
+        ("paid", "Refunded"),
+    ]
+    METHOD_CHOICES = [
+        ("pickup", "Pick up at my address"),
+        ("dropoff", "I will drop it off at the store"),
+    ]
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="return_request",
+    )
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    details = models.TextField(blank=True) #required when the reason is "other"
+    return_method = models.CharField(max_length=7, choices=METHOD_CHOICES, default="dropoff")
+    scheduled_return_date = models.DateField(null=True, blank=True) #only for pickup, the day we collect
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="arranging")
+    requested_at = models.DateTimeField(default=timezone.now)
+    collected_at = models.DateTimeField(null=True, blank=True) #the "returned on" date, set when collected
+    refunded_at = models.DateTimeField(null=True, blank=True) #set when paid
+
+
+class WarrantyClaim(models.Model):
+    FAULT_CHOICES = [
+        ("no_power", "Won't power on"),
+        ("performance", "Performance or overheating issue"),
+        ("hardware", "Physical or hardware fault"),
+        ("other", "Other"),
+    ]
+    STATUS_CHOICES = [
+        ("submitted", "Claim submitted"),
+        ("under_review", "Under review"),
+        ("resolved", "Resolved"),
+    ]
+    OUTCOME_CHOICES = [
+        ("repair", "Repair"),
+        ("replace", "Replacement"),
+        ("refund", "Refund"),
+        ("rejected", "Claim not accepted"),
+    ]
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="warranty_claim", #one claim for each order
+    )
+    fault = models.CharField(max_length=12, choices=FAULT_CHOICES)
+    details = models.TextField()
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="submitted")
+    outcome = models.CharField(max_length=8, choices=OUTCOME_CHOICES, blank=True) #set when resolved
+    response = models.TextField(blank=True) #the short description of the outcome shown to the buyer
+    submitted_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+
+class BrowsingEvent(models.Model):
+    # One row each time a customer views, carts or buys a product. The recommendation
+    # model (ml/recommender.py) learns the customer's taste from these rows.
+    EVENT_CHOICES = [
+        ("view", "Viewed"),
+        ("rec_click", "Opened from Recommended for you"),
+        ("cart", "Added to cart"),
+        ("purchase", "Bought"),
+    ]
+
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE, #deleting an account deletes its browsing history
+        related_name="browsing_events",
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.SET_NULL, #keep the event when a sold product is removed
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    event_type = models.CharField(max_length=10, choices=EVENT_CHOICES)
+    # copies of the product's details at the time, since a product changes and sells but the event should not
+    category = models.CharField(max_length=100)
+    brand = models.CharField(max_length=50)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    discount_percent = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"] #newest first
+
+    @classmethod
+    def log(cls, user, product, event_type):
+        """Record what a logged-in customer did. Visitors and staff are not recorded."""
+        if not user.is_authenticated or user.role != "customer":
+            return
+        cls.objects.create(
+            user=user,
+            product=product,
+            event_type=event_type,
+            category=product.consignment.category.name,
+            brand=product.consignment.brand,
+            price=product.price,
+            discount_percent=product.discount_percent,
+        )

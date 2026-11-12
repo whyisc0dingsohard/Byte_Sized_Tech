@@ -1,0 +1,10 @@
+{
+  "trained_at": "2026-11-12T02:46:37.046837+00:00",
+  "algorithm": "Logistic Regression",
+  "data": "synthetic",
+  "rows": 52800,
+  "shoppers": 300,
+  "hit_rate": 0.404,
+  "baseline": "Equal-weight rule",
+  "baseline_hit_rate": 0.353
+}
