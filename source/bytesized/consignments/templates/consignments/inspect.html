@@ -6,14 +6,16 @@
     <h1>Inspect consignment {{ consignment.pk }}</h1>
 
     <h2>What the seller told us</h2>
-    <p>Seller: {{ consignment.seller.username }}</p>
-    <p>Item: {{ consignment.brand|upper }} {{ consignment.model_name }} ({{ consignment.category }})</p>
-    <p>Serial number: {{ consignment.serial_number }}</p>
-    <p>Suggested price: ${{ consignment.suggested_price }}</p>
-    <p>Agreed price: ${{ consignment.agreed_price }}</p>
+    <dl class="staff-details">
+        <dt>Seller</dt><dd>{{ consignment.seller.username }}</dd>
+        <dt>Item</dt><dd>{{ consignment.brand|upper }} {{ consignment.model_name }} ({{ consignment.category }})</dd>
+        <dt>Serial number</dt><dd>{{ consignment.serial_number }}</dd>
+        <dt>Suggested price</dt><dd>${{ consignment.suggested_price }}</dd>
+        <dt>Agreed price</dt><dd>${{ consignment.agreed_price }}</dd>
+    </dl>
 
     <h2>Inspection</h2>
-    <form method="post" enctype="multipart/form-data">
+    <form class="staff-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
         {{ form.as_p }}
         <button type="submit">Save inspection</button>
