@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Update photos{% endblock %}
+
+{% block content %}
+    <h1>Update product photos</h1>
+
+    <div class="staff-card">
+        {% if consignments %}
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Main photo</th><th>Item</th><th>Other photos</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for consignment in consignments %}
+                        <tr>
+                            <td class="muted">{{ consignment.pk }}</td>
+                            <td><img class="staff-thumb" src="{{ consignment.inspection.main_photo.url }}" alt=""></td>
+                            <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                            <td>{{ consignment.inspection.other_photos.count }}</td>
+                            <td><a class="btn" href="{% url 'consignments:update_photos' consignment.pk %}">Update photos</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">No listed products.</p>
+        {% endif %}
+    </div>
+{% endblock %}

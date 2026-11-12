@@ -44,7 +44,7 @@ def staff_login(request):
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
-            if user.role == "staff":
+            if user.role in ("staff", "manager"):
                 login(request, user)
                 messages.success(request, "Logged in successfully.")
                 return redirect("accounts:staff_home")

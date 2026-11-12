@@ -16,4 +16,6 @@ urlpatterns = [
     path("staff/return/<int:pk>/", views.mark_returned, name="mark_returned"),
     path("staff/reminders/", views.reminders, name="reminders"),
     path("staff/reminders/<int:pk>/done/", views.mark_reminded, name="mark_reminded"),
+    path("staff/photos/", views.manage_photos, name="manage_photos"),
+    path("staff/photos/<int:pk>/", views.update_photos, name="update_photos"),
 ]

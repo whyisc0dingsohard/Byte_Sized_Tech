@@ -7,11 +7,11 @@ from django.db import transaction
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
-from accounts.decorators import staff_required
+from accounts.decorators import staff_required, manager_required
 from catalogue.models import Category
 from ml.predictor import predict_price
 
-from .forms import InspectionForm, QuoteForm, RelistForm, SellForm
+from .forms import InspectionForm, PhotoUpdateForm, QuoteForm, RelistForm, SellForm
 from .models import Consignment, PricingSetting
 
 @login_required
@@ -277,3 +277,30 @@ def mark_reminded(request, pk):
     consignment.mark_reminded()
     messages.success(request, f"Seller of consignment {consignment.pk} marked as messaged.")
     return redirect("consignments:reminders")
+
+@manager_required
+def manage_photos(request):
+    consignments = (
+        Consignment.objects
+        .filter(status="listed")
+        .select_related("inspection")
+        .order_by("pk")
+    )
+    return render(request, "consignments/manage_photos.html", {"consignments": consignments})
+
+@manager_required
+def update_photos(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk, status="listed")
+    inspection = consignment.inspection
+
+    if request.method == "POST":
+        form = PhotoUpdateForm(request.POST, request.FILES, instance=inspection)
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+            messages.success(request, f"Photos for consignment {consignment.pk} updated.")
+            return redirect("consignments:manage_photos")
+    else:
+        form = PhotoUpdateForm(instance=inspection)
+
+    return render(request, "consignments/update_photos.html", {"consignment": consignment, "form": form})
