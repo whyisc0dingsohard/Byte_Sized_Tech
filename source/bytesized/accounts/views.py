@@ -10,7 +10,7 @@ from django.shortcuts import redirect, render
 from .forms import CustomerProfileForm, CustomerSignUpForm
 from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
-from catalogue.models import BrowsingEvent
+from catalogue.models import BrowsingEvent, Order
 from ml.recommender import model_info
 from .decorators import staff_required
 
@@ -104,6 +104,13 @@ def staff_home(request):
         status = "received"
     ).order_by("handover_day")
 
+    counts = { #waiting work for the tiles at the top of staff home
+        "orders_to_pack": Order.objects.filter(status="paid").count(),
+        "orders_to_deliver": Order.objects.filter(status__in=["packed", "delivering"]).count(),
+        "sellers_to_message": Consignment.needing_reminder().count(),
+        "listed_products": Consignment.objects.filter(status="listed").count(),
+    }
+
     rec_model = model_info() #summary of the recommendation model, or None if not trained yet
     if rec_model:
         rec_model["trained_at"] = datetime.fromisoformat(rec_model["trained_at"])
@@ -111,5 +118,5 @@ def staff_home(request):
 
     return render(request,
                   "accounts/staff_home.html",
-                  {"to_receive": to_receive, "to_inspect": to_inspect, "to_return": to_return,
+                  {"to_receive": to_receive, "to_inspect": to_inspect, "to_return": to_return, "counts": counts,
                    "rec_model": rec_model, "events_logged": BrowsingEvent.objects.count()})

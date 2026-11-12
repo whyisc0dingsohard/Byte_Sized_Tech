@@ -286,6 +286,15 @@ class Consignment(models.Model):
         self.reminded_status = self.status
         self.save(update_fields=["reminded_status"])
 
+    @classmethod
+    def needing_reminder(cls):
+        # items whose seller still needs a message about their current status (used by the reminders page and staff home)
+        return (
+            cls.objects
+            .filter(status__in=["expired", "retrieve_in_store", "revised_price"])
+            .exclude(reminded_status=models.F("status"))
+        )
+
 
 class Inspection(models.Model):
     GRADE_CHOICES = [

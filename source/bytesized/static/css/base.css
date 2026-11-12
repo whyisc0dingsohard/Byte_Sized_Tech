@@ -1545,3 +1545,40 @@ button:disabled:hover {
 .staff-form > p:first-of-type {
     margin-top: 0;
 }
+
+/* -- Count tiles at the top of staff home -- */
+.staff-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.staff-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+}
+
+.staff-tile:hover {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+}
+
+.staff-tile__count {
+    color: var(--brand-dark);
+    font-size: 1.8rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.staff-tile__label {
+    color: var(--muted);
+    font-size: 0.9rem;
+}

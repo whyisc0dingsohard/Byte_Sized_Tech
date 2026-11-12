@@ -5,15 +5,30 @@
 {% block content %}
     <h1>Staff home</h1>
 
-    <div class="staff-links">
-        {% if user.can_deliver or user.can_inspect %}
-        <a class="btn btn--light" href="{% url 'catalogue:staff_orders' %}">Orders to fulfil</a>
+    <div class="staff-tiles">
+        {% if user.can_inspect %}
+            <a class="staff-tile" href="{% url 'catalogue:staff_orders' %}">
+                <span class="staff-tile__count">{{ counts.orders_to_pack }}</span>
+                <span class="staff-tile__label">Orders to pack</span>
+            </a>
+        {% endif %}
+        {% if user.can_deliver %}
+            <a class="staff-tile" href="{% url 'catalogue:staff_orders' %}">
+                <span class="staff-tile__count">{{ counts.orders_to_deliver }}</span>
+                <span class="staff-tile__label">Orders to deliver</span>
+            </a>
         {% endif %}
         {% if user.can_support %}
-        <a class="btn btn--light" href="{% url 'consignments:reminders' %}">Sellers to message</a>
+            <a class="staff-tile" href="{% url 'consignments:reminders' %}">
+                <span class="staff-tile__count">{{ counts.sellers_to_message }}</span>
+                <span class="staff-tile__label">Sellers to message</span>
+            </a>
         {% endif %}
         {% if user.is_manager %}
-            <a class="btn btn--light" href="{% url 'consignments:manage_photos' %}">Update product photos</a>
+            <a class="staff-tile" href="{% url 'consignments:manage_photos' %}">
+                <span class="staff-tile__count">{{ counts.listed_products }}</span>
+                <span class="staff-tile__label">Listed products (photos)</span>
+            </a>
         {% endif %}
     </div>
 

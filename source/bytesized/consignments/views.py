@@ -4,7 +4,6 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from accounts.decorators import manager_required, role_required
@@ -276,9 +275,7 @@ def mark_returned(request, pk):
 @role_required("support")
 def reminders(request):
     to_remind = (
-        Consignment.objects
-        .filter(status__in=["expired", "retrieve_in_store", "revised_price"])
-        .exclude(reminded_status=F("status"))
+        Consignment.needing_reminder()
         .select_related("seller__customer_profile")
         .order_by("pk")
     )
