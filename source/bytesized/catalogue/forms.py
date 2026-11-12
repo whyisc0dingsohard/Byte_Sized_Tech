@@ -81,15 +81,3 @@ class CheckoutForm(forms.Form):
                     "Enter a 6-digit postal code.",
                 )
         return cleaned_data
-
-class DeliveryDateForm(forms.Form):
-    delivery_date_time = forms.DateTimeField(
-        input_formats=["%Y-%m-%dT%H:%M"],
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
-    )
-
-    def clean_delivery_date_time(self):
-        value = self.cleaned_data["delivery_date_time"]
-        if value < timezone.now():
-            raise forms.ValidationError("Delivery date can't be in the past.")
-        return value
