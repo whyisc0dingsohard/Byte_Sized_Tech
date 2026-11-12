@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Return Product{% endblock %}
+
+{% block content %}
+    <h1>Return Product</h1>
+
+    <section class="quote-card quote-card--price">
+        <div class="relist-item">
+            {% if order.product.main_photo %}
+                <img class="relist-item__image" src="{{ order.product.main_photo.url }}" alt="">
+            {% endif %}
+            <div>
+                <h2 class="quote-card__title">{{ order.product.consignment.brand|upper }} {{ order.product.consignment.model_name }}</h2>
+                <p>Delivered on {{ order.completed_date_time|date:"j M Y" }}</p>
+                <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                <p class="history-note">Return by {{ order.return_window_ends|date:"j M Y" }}</p>
+            </div>
+        </div>
+
+        <p><strong>Please note:</strong> the {{ order.return_days }}-day return window must be kept. The product must be collected from you or dropped off at the store by {{ order.return_window_ends|date:"j M Y" }}, or the return window closes and the return cannot go ahead.</p>
+
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <div class="relist-form__actions">
+                <button type="submit">Submit return request</button>
+                <a href="{% url 'catalogue:history' %}">Cancel</a>
+            </div>
+        </form>
+    </section>
+
+    <script> // the collection day is only asked for when the product is picked up at the buyer's address
+        const dateRow = document.getElementById("id_scheduled_return_date").closest("p");
+        const methods = document.querySelectorAll("input[name='return_method']");
+        const showDate = () => {
+            const picked = document.querySelector("input[name='return_method']:checked");
+            dateRow.hidden = !picked || picked.value !== "pickup";
+        };
+        methods.forEach((method) => method.addEventListener("change", showDate));
+        showDate();
+    </script>
+{% endblock %}

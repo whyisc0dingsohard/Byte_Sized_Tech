@@ -18,6 +18,31 @@
     </div>
 
     {% if products %}
+        {% if recommended %} {# picked by the recommendation model for this customer #}
+            <section class="product-section">
+                <h2>Recommended for you</h2>
+                <div class="product-row">
+                    <button type="button" class="product-row__arrow product-row__arrow--prev" aria-label="Scroll left">&lsaquo;</button>
+                    <div class="product-row__track">
+                        {% for product, reason in recommended %}
+                            <article class="product-card">
+                                <span class="grade-badge grade-badge--{{ product.consignment.inspection.grade }}">{{ product.consignment.inspection.grade }}</span>
+                                <a href="{% url 'catalogue:product_detail' product.pk %}?src=rec">
+                                    {% if product.main_photo %}
+                                        <img class="product-card__image" src="{{ product.main_photo.url }}" alt="">
+                                    {% endif %}
+                                    <span class="product-card__title">{{ product.consignment.brand|upper }} {{ product.consignment.model_name }}</span>
+                                </a>
+                                <p class="product-card__price">${{ product.price|floatformat:2 }}{% if product.discount_percent %} <span class="product-discount">{{ product.discount_percent }}% off</span>{% endif %}</p>
+                                <p class="product-card__reason">{{ reason }}</p>
+                                <p class="product-card__days">{{ product.days_left }} day{{ product.days_left|pluralize }} left</p>
+                            </article>
+                        {% endfor %}
+                    </div>
+                    <button type="button" class="product-row__arrow product-row__arrow--next" aria-label="Scroll right">&rsaquo;</button>
+                </div>
+            </section>
+        {% endif %}
         {% for title, items in sections %}
             <section class="product-section">
                 <h2>{{ title }}</h2>

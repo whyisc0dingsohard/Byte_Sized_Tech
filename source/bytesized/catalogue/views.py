@@ -15,10 +15,12 @@ from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from accounts.decorators import staff_required
 
-from .forms import CheckoutForm
+from .forms import CheckoutForm, ReturnRequestForm, WarrantyClaimForm
 from consignments.models import Consignment, PricingSetting
 
-from .models import Cart, Order, Product
+from ml.recommender import recommend_for, similar_to
+
+from .models import BrowsingEvent, Cart, Order, Product
 
 
 GRADES = ("A", "B", "C")
@@ -123,7 +125,12 @@ def product_list(request):
     sections = [("Newly listed", newest), ("Greatest discounts", discounted)]
     for category, group in groupby(products, key=lambda product: product.consignment.category):
         sections.append((category.name, list(group)))
-    return render(request, "catalogue/home.html", {"products": products, "sections": sections})
+    recommended = recommend_for(request.user, products) #(product, reason) pairs picked by the ML model, empty if none
+    return render(
+        request,
+        "catalogue/home.html",
+        {"products": products, "sections": sections, "recommended": recommended},
+    )
 
 
 def product_detail(request, pk):
@@ -133,6 +140,8 @@ def product_detail(request, pk):
         pk=pk,
     )
     consignment = product.consignment
+    # ?src=rec is on links in the "Recommended for you" row
+    BrowsingEvent.log(request.user, product, "rec_click" if request.GET.get("src") == "rec" else "view")
     specs = [
         (name.replace("_", " ").capitalize(), value)
         for name, value in consignment.specs_answers.items()
@@ -160,6 +169,7 @@ def product_detail(request, pk):
             "back_url": back_url,
             "return_days": setting.return_days, #the terms in force today, shown on the Warranty tab
             "warranty_days": setting.warranty_days_for(consignment.inspection.grade),
+            "similar": similar_to(product, listed_products(), request.user), #picked by the ML model, empty if none
         },
     )
 
@@ -180,7 +190,7 @@ def cart(request):
 def delivered_purchases(user):
     return ( 
         Order.objects.filter(buyer=user, status="delivered")
-        .select_related("product__consignment__inspection")
+        .select_related("product__consignment__inspection", "return_request", "warranty_claim")
         .order_by("-completed_date_time")
     )
 
@@ -196,6 +206,47 @@ def completed_sales(user):
 @login_required
 def buy_history(request):
     return render(request, "catalogue/buy_history.html", {"bought": delivered_purchases(request.user)})
+
+
+@login_required
+def return_request(request, pk):
+    order = get_object_or_404(Order, pk=pk, buyer=request.user)
+    if not order.in_return_window:
+        messages.error(request, "The return window for this order has closed.")
+        return redirect("catalogue:history")
+    if hasattr(order, "return_request"):
+        messages.info(request, "You have already requested a return for this order.")
+        return redirect("catalogue:history")
+
+    form = ReturnRequestForm(request.POST or None, order=order)
+    if request.method == "POST" and form.is_valid():
+        form.instance.order = order
+        form.save()
+        messages.success(request, "Return requested. We will arrange the collection with you.")
+        return redirect("catalogue:history")
+    return render(request, "catalogue/return_request.html", {"order": order, "form": form})
+
+
+@login_required
+def warranty_claim(request, pk):
+    order = get_object_or_404(Order, pk=pk, buyer=request.user, status="delivered")
+    if hasattr(order, "return_request"):
+        messages.error(request, "A warranty claim cannot be made on an order with a return.")
+        return redirect("catalogue:history")
+    if hasattr(order, "warranty_claim"):
+        messages.info(request, "You have already made a warranty claim for this order.")
+        return redirect("catalogue:history")
+    if not order.in_warranty_window:
+        messages.error(request, "The warranty for this order has ended.")
+        return redirect("catalogue:history")
+
+    form = WarrantyClaimForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.instance.order = order
+        form.save()
+        messages.success(request, "Warranty claim submitted. We will review it and reply here.")
+        return redirect("catalogue:history")
+    return render(request, "catalogue/warranty_claim.html", {"order": order, "form": form})
 
 
 @login_required
@@ -239,6 +290,7 @@ def add_to_cart(request, pk):
             messages.info(request, "Item is already in your cart.")
         else:
             user_cart.add_product(product)
+            BrowsingEvent.log(request.user, product, "cart")
             messages.success(request, "Item added to your cart.")
         if request.POST.get("buy_now"): #the "Buy now" button: go straight to checkout with only this item
             request.session["checkout_product_ids"] = [product.pk]
@@ -347,6 +399,7 @@ def checkout_pay(request):
                         **Order.purchase_terms(product), #return days and warranty
                     )
                     product.consignment.product_paid() #updates status of product
+                    BrowsingEvent.log(request.user, product, "purchase")
                 user_cart.products.remove(*locked_products)
                 del request.session["checkout_product_ids"]
         except ValueError as error:

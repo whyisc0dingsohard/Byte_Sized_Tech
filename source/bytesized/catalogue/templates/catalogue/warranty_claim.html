@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Raise Warranty{% endblock %}
+
+{% block content %}
+    <h1>Raise Warranty</h1>
+
+    <section class="quote-card quote-card--price">
+        <div class="relist-item">
+            {% if order.product.main_photo %}
+                <img class="relist-item__image" src="{{ order.product.main_photo.url }}" alt="">
+            {% endif %}
+            <div>
+                <h2 class="quote-card__title">{{ order.product.consignment.brand|upper }} {{ order.product.consignment.model_name }}</h2>
+                <p>Grade {{ order.product.consignment.inspection.grade }}: {{ order.warranty_days }}-day warranty</p>
+                <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                <p class="history-note">Warranty until {{ order.warranty_window_ends|date:"j M Y" }}</p>
+            </div>
+        </div>
+
+        <p><strong>Please note:</strong> the warranty covers faults in the product. It does not cover damage caused after delivery. Only one claim can be made for each order.</p>
+
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <div class="relist-form__actions">
+                <button type="submit">Submit claim</button>
+                <a href="{% url 'catalogue:history' %}">Cancel</a>
+            </div>
+        </form>
+    </section>
+{% endblock %}

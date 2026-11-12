@@ -3,6 +3,8 @@ from datetime import datetime, time, timedelta
 from django import forms
 from django.utils import timezone
 
+from .models import ReturnRequest, WarrantyClaim
+
 SLOT_STARTS = [10, 12, 14, 16]  # 2-hour slots: 10am-12pm, 12pm-2pm, 2pm-4pm, 4pm-6pm, simulating work hours
 MAX_DAYS_AHEAD = 30  # the latest delivery date allowed, counted from today (about 1 month)
 
@@ -15,6 +17,52 @@ def delivery_time_choices():
         end = begin + timedelta(hours=2)
         choices.append((str(start), f"{begin:%I:%M %p} - {end:%I:%M %p}"))
     return choices
+
+
+class ReturnRequestForm(forms.ModelForm):
+    class Meta:
+        model = ReturnRequest
+        fields = ["reason", "details", "return_method", "scheduled_return_date"]
+        widgets = {
+            "reason": forms.RadioSelect,
+            "return_method": forms.RadioSelect,
+            "scheduled_return_date": forms.DateInput(attrs={"type": "date"}), #browser calendar
+        }
+
+    def __init__(self, *args, order, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.order = order #its return window decides the latest pickup date
+        self.fields["reason"].choices = ReturnRequest.REASON_CHOICES #without the blank "---------" option
+        self.fields["return_method"].choices = ReturnRequest.METHOD_CHOICES
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get("reason") == "other" and not cleaned_data.get("details", "").strip():
+            self.add_error("details", "Tell us more when the reason is Other.")
+
+        if cleaned_data.get("return_method") == "pickup":
+            date = cleaned_data.get("scheduled_return_date")
+            last_day = timezone.localtime(self.order.return_window_ends).date()
+            if not date:
+                self.add_error("scheduled_return_date", "Choose the day we collect it.")
+            elif date <= timezone.localdate():
+                self.add_error("scheduled_return_date", "Choose a day after today.")
+            elif date > last_day:
+                self.add_error("scheduled_return_date", f"Collection must be on or before {last_day:%d %b %Y}, when your return window closes.")
+        else: #drop off has no date
+            cleaned_data["scheduled_return_date"] = None
+        return cleaned_data
+
+
+class WarrantyClaimForm(forms.ModelForm):
+    class Meta:
+        model = WarrantyClaim
+        fields = ["fault", "details"]
+        widgets = {"fault": forms.RadioSelect}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["fault"].choices = WarrantyClaim.FAULT_CHOICES #without the blank "---------" option
 
 
 class CheckoutForm(forms.Form):
