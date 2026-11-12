@@ -137,6 +137,7 @@ class Consignment(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     received_at = models.DateTimeField(null=True, blank=True)
+    reminded_status = models.CharField(max_length=20, blank=True)
 
     def clean(self):
         condition_answers = self.condition_answers
@@ -280,6 +281,10 @@ class Consignment(models.Model):
             raise ValidationError("item is not on status retrieve_in_store")
         self.status = "returned"
         self.save(update_fields=["status"])
+
+    def mark_reminded(self):
+        self.reminded_status = self.status
+        self.save(update_fields=["reminded_status"])
 
 
 class Inspection(models.Model):
