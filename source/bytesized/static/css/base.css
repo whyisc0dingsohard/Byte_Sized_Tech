@@ -1644,3 +1644,16 @@ button:disabled:hover {
 .wishlist-btn.is-saved {
     color: var(--danger); /* a filled red heart once it is saved */
 }
+
+/* -- Left column: the menu, with the category list in its own box below it -- */
+.side-column {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.sidebar__heading {
+    margin: 0;
+    padding: 0.4rem 0.75rem;
+    font-size: 1rem;
+}

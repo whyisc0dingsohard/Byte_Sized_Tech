@@ -20,6 +20,7 @@
 
             {% if not user.is_staff_role %}  {# staff use their own pages, not the shop search #}
             <form class="header-search" method="get" action="{% url 'catalogue:search' %}" data-suggest-url="{% url 'catalogue:search_suggestions' %}">
+                {% if request.GET.category %}<input type="hidden" name="category" value="{{ request.GET.category }}">{% endif %} {# searching from a category page stays in that category #}
                 <input type="search" name="query" placeholder="Search products" autocomplete="off" aria-label="Search products" value="{{ request.GET.query }}">
                 <button type="submit" aria-label="Search">Search</button>
                 <div class="header-search__dropdown" hidden></div>
@@ -53,6 +54,7 @@
     </header>
 
     <div class="layout">
+        <div class="side-column">
         <nav class="sidebar" aria-label="Main navigation">
             {% if user.is_authenticated and user.is_staff_role %}
                 {% with view=request.resolver_match.view_name %}
@@ -75,7 +77,7 @@
                 {% endwith %}
             {% else %}
                 <a href="{% url 'catalogue:home' %}"
-                   {% if request.resolver_match.view_name == 'catalogue:home' %}class="active"{% endif %}>Catalogue</a>
+                   {% if request.resolver_match.view_name == 'catalogue:home' or request.GET.category %}class="active"{% endif %}>Catalogue</a>
                 <a href="{% url 'catalogue:orders' %}"
                    {% if request.resolver_match.view_name == 'catalogue:orders' %}class="active"{% endif %}>My Orders</a>
                 <a href="{% url 'consignments:my_product' %}"
@@ -84,6 +86,17 @@
                    {% if 'history' in request.resolver_match.view_name %}class="active"{% endif %}>View History</a>
             {% endif %}
         </nav>
+
+        {% if menu_categories and not user.is_staff_role %} {# only the home and search views pass this list; one link per category #}
+            <nav class="sidebar" aria-label="Browse by category">
+                <h2 class="sidebar__heading">Browse by category</h2>
+                {% for category in menu_categories %}
+                    <a href="{% url 'catalogue:search' %}?category={{ category.pk }}"
+                       {% if request.GET.category == category.pk|stringformat:'s' %}class="active"{% endif %}>{{ category.name }}</a>
+                {% endfor %}
+            </nav>
+        {% endif %}
+        </div>
 
         <main class="content">
             {% if messages %}

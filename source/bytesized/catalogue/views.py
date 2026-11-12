@@ -19,7 +19,7 @@ from consignments.models import Consignment, PricingSetting
 
 from ml.recommender import recommend_for, similar_to
 
-from .models import BrowsingEvent, Cart, Order, Product, Wishlist
+from .models import BrowsingEvent, Cart, Category, Order, Product, Wishlist
 
 
 GRADES = ("A", "B", "C")
@@ -67,8 +67,11 @@ def search(request):
     min_price = request.GET.get("min_price", "")
     max_price = request.GET.get("max_price", "")
     sort = request.GET.get("sort", "newest")
+    category = request.GET.get("category", "")
 
     products = search_matches(query) #no words typed = every listed product
+    if category.isdigit():
+        products = products.filter(consignment__category_id=int(category)) #together with the words typed
     if grade in GRADES:
         products = products.filter(consignment__inspection__grade=grade)
     if parse_price(min_price) is not None:
@@ -85,6 +88,8 @@ def search(request):
             "products": products,
             "grades": GRADES,
             "grade": grade,
+            "menu_categories": Category.objects.order_by("name"), #the left menu and the Category dropdown
+            "category": category,
             "min_price": min_price,
             "max_price": max_price,
             "sort": sort,
@@ -128,7 +133,7 @@ def product_list(request):
     return render(
         request,
         "catalogue/home.html",
-        {"products": products, "sections": sections, "recommended": recommended},
+        {"products": products, "sections": sections, "recommended": recommended, "menu_categories": Category.objects.order_by("name")},
     )
 
 

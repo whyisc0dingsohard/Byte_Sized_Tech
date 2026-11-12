@@ -7,6 +7,14 @@
 
     <form class="search-filters" method="get">
         <input type="hidden" name="query" value="{{ query }}">
+        <label>Category
+            <select name="category">
+                <option value="">All</option>
+                {% for option in menu_categories %}
+                    <option value="{{ option.pk }}" {% if category == option.pk|stringformat:"s" %}selected{% endif %}>{{ option.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
         <label>Grade
             <select name="grade">
                 <option value="">Any</option>
