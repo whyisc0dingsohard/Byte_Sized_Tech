@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Withdraw product early{% endblock %}
+
+{% block content %}
+    <h1>Withdraw product early</h1>
+
+    <section class="quote-card">
+        <div class="relist-item">
+            {% if consignment.inspection %}
+                <img class="relist-item__image" src="{{ consignment.inspection.main_photo.url }}" alt="">
+            {% endif %}
+            <div>
+                <h2 class="quote-card__title">{{ consignment.brand|upper }} {{ consignment.model_name }}</h2>
+                <p>Listed for {{ consignment.product.days_listed }} day{{ consignment.product.days_listed|pluralize }} of {{ listing_days }}</p>
+                <p class="my-product__agreed">Agreed price: ${{ consignment.agreed_price|floatformat:2 }}</p>
+            </div>
+        </div>
+
+        <h3 class="quote-card__subtitle">Terms for withdrawing early</h3>
+        <ul>
+            <li>Taking your product off sale before it sells is an early withdrawal.</li>
+            <li>An early withdrawal penalty of {{ penalty_percent|floatformat:"-2" }}% of your agreed price applies.</li>
+            <li>Your product comes off the catalogue straight away, and you can then retrieve it in store.</li>
+            <li>This cannot be undone. To sell it again you would need to submit it again.</li>
+        </ul>
+    </section>
+
+    <section class="quote-card quote-card--price">
+        <h2 class="quote-card__title">Cost of withdrawing early</h2>
+        <dl class="quote-list">
+            <dt>Agreed price</dt><dd>${{ consignment.agreed_price|floatformat:2 }}</dd>
+            <dt>Penalty rate</dt><dd>{{ penalty_percent|floatformat:"-2" }}%</dd>
+        </dl>
+        <p class="quote-payout my-product__revised">Penalty to pay: ${{ penalty|floatformat:2 }}</p>
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="relist-form__actions">
+                <button type="submit" class="button--danger">Agree to withdraw and pay a penalty</button>
+                <a href="{% url 'consignments:my_product' %}">Cancel</a>
+            </div>
+        </form>
+    </section>
+{% endblock %}

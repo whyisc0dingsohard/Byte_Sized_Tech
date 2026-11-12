@@ -4,32 +4,81 @@
 
 {% block content %}
     <h1>Cart</h1>
-    <p style="text-align: right;">
-        Total in cart: ${{ total|floatformat:2 }}
-    </p>
 
     <form method="post" action="{% url 'catalogue:checkout' %}">
         {% csrf_token %}
         {% for product in cart.products.all %}
             <article class="cart-item">
-                <input
-                    type="checkbox"
-                    name="products"
-                    value="{{ product.pk }}"
-                >
-                <h2>{{ product.consignment.brand }} {{ product.consignment.model_name }}</h2>
-                <p>Price: ${{ product.price|floatformat:2 }}</p>
+                {% if product.is_available %}
+                    <input
+                        class="cart-item__check"
+                        type="checkbox"
+                        name="products"
+                        value="{{ product.pk }}"
+                        data-price="{{ product.price|stringformat:'s' }}"
+                        aria-label="Select {{ product }}"
+                    >
+                {% else %}
+                    <span class="cart-item__check"></span>
+                {% endif %}
+                <a class="cart-item__photo" href="{% url 'catalogue:product_detail' product.pk %}">
+                    {% if product.main_photo %}
+                        <img class="cart-item__image" src="{{ product.main_photo.url }}" width="100" height="100" alt="">
+                    {% endif %}
+                    {% if not product.is_available %}
+                        <span class="cart-item__sold">Product Sold</span>
+                    {% endif %}
+                </a>
+                <div class="cart-item__info">
+                    <p class="cart-item__brand">{{ product.consignment.brand|upper }}</p>
+                    <a class="cart-item__title" href="{% url 'catalogue:product_detail' product.pk %}">
+                        {{ product.consignment.model_name }}
+                    </a>
+                    <p class="cart-item__price">
+                        ${{ product.price|floatformat:2 }}
+                        {% if product.discount_percent %}<span class="product-discount">{{ product.discount_percent }}% off</span>{% endif %}
+                    </p>
+                </div>
                 <button
+                    class="cart-item__remove"
                     type="submit"
                     formaction="{% url 'catalogue:remove_from_cart' product.pk %}"
                 >
-                    Remove from cart
+                    Remove
                 </button>
             </article>
         {% empty %}
             <p>Your cart is empty.</p>
         {% endfor %}
-        <button type="submit">Check out selected</button>
+
+        {% if cart.products.all %}
+            <div class="cart-summary">
+                <p class="cart-summary__total">
+                    <span>Total selected</span>
+                    <strong id="total-selected">$0.00 SGD</strong>
+                </p>
+                <button class="cart-summary__checkout" type="submit">Check out selected</button>
+            </div>
+        {% endif %}
     </form>
 
+    <script> // adds up the price of the ticked items into "Total selected"
+        const checkboxes = document.querySelectorAll(".cart-item__check");
+        const totalSelected = document.getElementById("total-selected");
+
+        const updateTotal = () => {
+            let total = 0;
+            checkboxes.forEach((box) => {
+                if (box.checked) {
+                    total += Number(box.dataset.price);
+                }
+            });
+            if (totalSelected) {
+                totalSelected.textContent = "$" + total.toFixed(2) + " SGD";
+            }
+        };
+
+        checkboxes.forEach((box) => box.addEventListener("change", updateTotal));
+        updateTotal(); // browsers can keep ticks after a reload, so count them on load
+    </script>
 {% endblock %}

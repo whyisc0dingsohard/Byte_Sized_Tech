@@ -13,20 +13,20 @@ possible values to learn from.
 CATEGORICAL = [
     "category",             # the nine categories in seed_core.py
     "brand",                # lowercase, as SellForm saves it
-    "integrated_graphics",  # Processors
-    "chipset_maker",        # Graphics Cards
-    "memory_type",          # Graphics Cards (GDDR6 ...) and Motherboards (DDR5 ...)
+    "integrated_graphics",  # Processor
+    "chipset_maker",        # Graphics Card
+    "memory_type",          # Graphics Card (GDDR6 ...) and Motherboard (DDR5 ...)
     "generation",           # RAM
-    "form_factor",          # RAM, Internal Storage and Motherboards
+    "form_factor",          # RAM, Internal Storage and Motherboard
     "drive_type",           # Internal Storage
     "interface",            # Internal Storage
-    "case_type",            # PC Cases
-    "motherboard_support",  # PC Cases
-    "side_panel",           # PC Cases
-    "cooler_type",          # CPU Coolers
-    "lighting",             # CPU Coolers and PC Case Fans
-    "resolution",           # Monitors
-    "panel_type",           # Monitors
+    "case_type",            # PC Case
+    "motherboard_support",  # PC Case
+    "side_panel",           # PC Case
+    "cooler_type",          # CPU Cooler
+    "lighting",             # CPU Cooler and PC Case Fan
+    "resolution",           # Monitor
+    "panel_type",           # Monitor
     "powers_on",            # condition answers
     "cosmetic_condition",
     "repairs",
@@ -35,16 +35,16 @@ CATEGORICAL = [
 
 # Number values. A spec that doesn't apply to a category is 0.
 NUMERIC = [
-    "cores",                # Processors
-    "threads",              # Processors
-    "vram_gb",              # Graphics Cards
+    "cores",                # Processor
+    "threads",              # Processor
+    "vram_gb",              # Graphics Card
     "capacity_gb",          # RAM and Internal Storage
     "modules",              # RAM
     "speed_mhz",            # RAM
-    "size_mm",              # CPU Coolers and PC Case Fans
-    "quantity",             # PC Case Fans
-    "screen_size_inch",     # Monitors
-    "refresh_rate_hz",      # Monitors
+    "size_mm",              # CPU Cooler and PC Case Fan
+    "quantity",             # PC Case Fan
+    "screen_size_inch",     # Monitor
+    "refresh_rate_hz",      # Monitor
 ]
 
 FEATURES = CATEGORICAL + NUMERIC

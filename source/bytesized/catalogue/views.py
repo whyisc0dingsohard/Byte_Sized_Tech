@@ -1,8 +1,14 @@
+from decimal import Decimal, InvalidOperation
+from itertools import groupby
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import prefetch_related_objects
+from django.db.models import F, Q, prefetch_related_objects
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -10,24 +16,159 @@ from django.core.exceptions import ValidationError
 from accounts.decorators import staff_required
 
 from .forms import CheckoutForm, DeliveryDateForm
+from consignments.models import Consignment, PricingSetting
+
 from .models import Cart, Order, Product
 
 
-def product_list(request):
-    products = (
-        Product.objects.filter(
-            expires_at__gt=timezone.now(),
-            consignment__status="listed",
+GRADES = ("A", "B", "C")
+# sort choice in the URL -> (database ordering, label shown in the dropdown)
+SORT_OPTIONS = {
+    "newest": ("-listed_at", "Newest first"),
+    "price_low": ("consignment__agreed_price", "Price: low to high"),
+    "price_high": ("-consignment__agreed_price", "Price: high to low"),
+}
+
+
+def listed_products():
+    # products that can be bought right now
+    return Product.objects.filter(  
+        expires_at__gt=timezone.now(),
+        consignment__status="listed",
+    ).select_related("consignment", "consignment__category", "consignment__inspection") #grabs their consignment & category in one query
+
+
+def search_matches(query):
+    # every word typed must appear in the brand, model or category name
+    products = listed_products()
+    for word in query.split():
+        products = products.filter(
+            Q(consignment__brand__icontains=word)
+            | Q(consignment__model_name__icontains=word)
+            | Q(consignment__category__name__icontains=word)
         )
-        .select_related("consignment", "consignment__category") #grabs their consignment & category in one query
+    return products
+
+
+def parse_price(text):
+    # "12.5" -> Decimal, anything else (blank, letters, nan) -> None
+    try:
+        price = Decimal(text)
+    except InvalidOperation:
+        return None
+    return price if price.is_finite() else None
+
+
+def search(request):
+    Consignment.expire_overdue_listings()
+    query = request.GET.get("query", "").strip()
+    grade = request.GET.get("grade", "")
+    min_price = request.GET.get("min_price", "")
+    max_price = request.GET.get("max_price", "")
+    sort = request.GET.get("sort", "newest")
+
+    products = search_matches(query) #no words typed = every listed product
+    if grade in GRADES:
+        products = products.filter(consignment__inspection__grade=grade)
+    if parse_price(min_price) is not None:
+        products = products.filter(consignment__agreed_price__gte=parse_price(min_price))
+    if parse_price(max_price) is not None:
+        products = products.filter(consignment__agreed_price__lte=parse_price(max_price))
+    products = products.order_by(SORT_OPTIONS.get(sort, SORT_OPTIONS["newest"])[0])
+
+    return render(
+        request,
+        "catalogue/search.html",
+        {
+            "query": query,
+            "products": products,
+            "grades": GRADES,
+            "grade": grade,
+            "min_price": min_price,
+            "max_price": max_price,
+            "sort": sort,
+            "sort_options": [(key, label) for key, (_, label) in SORT_OPTIONS.items()],
+        },
     )
-    return render(request, "catalogue/home.html", {"products": products})
+
+
+def search_suggestions(request):
+    # feeds the dropdown under the header search bar: the 3 newest matches
+    query = request.GET.get("query", "").strip()
+    products = search_matches(query)[:3] if query else []
+    return JsonResponse({
+        "results": [
+            {
+                "title": f"{product.consignment.brand.upper()} {product.consignment.model_name}",
+                "price": f"{product.price:.2f}",
+                "url": reverse("catalogue:product_detail", args=[product.pk]),
+                "image": product.main_photo.url if product.main_photo else "",
+            }
+            for product in products
+        ],
+        "all_url": f"{reverse('catalogue:search')}?{urlencode({'query': query})}",
+    })
+
+
+def product_list(request):
+    Consignment.expire_overdue_listings()
+    products = listed_products().order_by("consignment__category__name", "-listed_at") #grouped by category, newest first
+    # Rows on the page: newly listed, greatest discounts, then one row per category
+    newest = list(products.order_by("-listed_at")[:25])
+    discounted = sorted(
+        (product for product in products if product.discount_percent),
+        key=lambda product: product.discount_percent,
+        reverse=True, #biggest discount % (listed price vs suggested price) first
+    )[:25]
+    sections = [("Newly listed", newest), ("Greatest discounts", discounted)]
+    for category, group in groupby(products, key=lambda product: product.consignment.category):
+        sections.append((category.name, list(group)))
+    return render(request, "catalogue/home.html", {"products": products, "sections": sections})
+
+
+def product_detail(request, pk):
+    Consignment.expire_overdue_listings()
+    product = get_object_or_404(
+        Product.objects.select_related("consignment", "consignment__category"),
+        pk=pk,
+    )
+    consignment = product.consignment
+    specs = [
+        (name.replace("_", " ").capitalize(), value)
+        for name, value in consignment.specs_answers.items()
+    ]
+    available = product.is_available
+    setting = PricingSetting.get()
+
+    # Back link goes to the page the user came from; falls back to the catalogue
+    back_url = request.META.get("HTTP_REFERER", "")
+    if (
+        not url_has_allowed_host_and_scheme(back_url, allowed_hosts={request.get_host()})
+        or back_url.split("?")[0].endswith(request.path)  # came from this same page
+    ):
+        back_url = reverse("catalogue:home")
+
+    return render(
+        request,
+        "catalogue/product_detail.html",
+        {
+            "product": product,
+            "consignment": consignment,
+            "photos": product.photos,
+            "specs": specs,
+            "available": available,
+            "back_url": back_url,
+            "return_days": setting.return_days, #the terms in force today, shown on the Warranty tab
+            "warranty_days": setting.warranty_days_for(consignment.inspection.grade),
+        },
+    )
 
 
 @login_required
 def cart(request):
+    Consignment.expire_overdue_listings()
     user_cart, _ = Cart.objects.get_or_create(user=request.user)
-    prefetch_related_objects([user_cart], "products__consignment")
+    prefetch_related_objects([user_cart], "products__consignment__inspection") #inspection holds the photo
     total = sum(product.price for product in user_cart.products.all())
     return render(
         request,
@@ -36,14 +177,51 @@ def cart(request):
     )
 
 
+def delivered_purchases(user):
+    return ( 
+        Order.objects.filter(buyer=user, status="delivered")
+        .select_related("product__consignment__inspection")
+        .order_by("-completed_date_time")
+    )
+
+
+def completed_sales(user):
+    return ( 
+        Consignment.objects.filter(seller=user, status__in=("sold", "paid"))
+        .select_related("inspection", "product__order")
+        .order_by("-product__order__order_at")
+    )
+
+
+@login_required
+def buy_history(request):
+    return render(request, "catalogue/buy_history.html", {"bought": delivered_purchases(request.user)})
+
+
+@login_required
+def sell_history(request):
+    return render(request, "catalogue/sell_history.html", {"sold": completed_sales(request.user)})
+
+
 @login_required
 def orders(request):
     user_orders = (
         Order.objects.filter(buyer=request.user)
-        .select_related("product", "product__consignment")
-        .order_by("-order_at")
+        .select_related("product__consignment__inspection") #for the main photo
+        .order_by(F("to_delivery_date_time").asc(nulls_last=True)) #soonest delivery first, no date last
     )
-    return render(request, "catalogue/order.html", {"orders": user_orders})
+
+    def group_key(order): #pickups ignore the date, so they all share one group
+        if order.delivery_method == "pickup":
+            return (True, None)
+        return (False, order.to_delivery_date_time)
+
+    # One group per delivery date and time, pickups last: (is_pickup, date and time, [orders])
+    delivery_groups = [
+        (is_pickup, when, list(group))
+        for (is_pickup, when), group in groupby(sorted(user_orders, key=lambda o: group_key(o)[0]), key=group_key)
+    ]
+    return render(request, "catalogue/order.html", {"delivery_groups": delivery_groups})
 
 
 @login_required
@@ -62,6 +240,9 @@ def add_to_cart(request, pk):
         else:
             user_cart.add_product(product)
             messages.success(request, "Item added to your cart.")
+        if request.POST.get("buy_now"): #the "Buy now" button: go straight to checkout with only this item
+            request.session["checkout_product_ids"] = [product.pk]
+            return redirect("catalogue:checkout_pay")
 
     # stay on the page the user came from
     back = request.META.get("HTTP_REFERER", "")
@@ -87,6 +268,7 @@ def remove_from_cart(request, pk):
 @login_required
 @require_POST
 def checkout(request):
+    Consignment.expire_overdue_listings()
     selected_ids = request.POST.getlist("products")
     if not selected_ids:
         messages.error(request, "No items selected.")
@@ -116,6 +298,7 @@ def checkout(request):
 
 @login_required
 def checkout_pay(request):
+    Consignment.expire_overdue_listings()
     from accounts.models import CustomerProfile
 
     selected_ids = request.session.get("checkout_product_ids", []) #for when user goes directly into the URL with no products selected
@@ -160,6 +343,8 @@ def checkout_pay(request):
                         delivery_postal_code=form.cleaned_data[
                             "delivery_postal_code"
                         ],
+                        to_delivery_date_time=form.cleaned_data["delivery_date_time"],
+                        **Order.purchase_terms(product), #return days and warranty
                     )
                     product.consignment.product_paid() #updates status of product
                 user_cart.products.remove(*locked_products)

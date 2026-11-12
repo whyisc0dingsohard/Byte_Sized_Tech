@@ -13,7 +13,7 @@ What this demo covers (current capabilities):
   * a staff login (role="staff") that opens the staff home and inspect pages
   * 9 listed products on the catalogue (one expires soon), each with real photos
   * a revised-price notice waiting for jason, plus one accepted and one declined
-    through the real accept_revised_price / decline_revised_price methods
+    through the real accept_revised_price / retrieve_in_store methods
   * carts already filled for aisha and jason, including a sold product in aisha's
     cart so the "no longer available" check at checkout can be tried
   * four orders, one for each order status (paid, packed, delivering, delivered),
@@ -33,12 +33,13 @@ WHAT IS STILL MISSING (not built yet, so not demoed):
   * recommendations (ml/recommender.py), BrowsingEvent, and the real price model
     (predict_price is a stub that only uses the condition answers)
   * staff pages for packing, shipping, delivery and support
-  * automatic return_to_owner for listings that expire
+  * what happens when a seller does not answer an expired listing within decision_days
+    (and the storage fee for it)
   * PricingSetting fields from the plan: revised_price_threshold, decision_days,
     cart_hold_minutes, cart_max_items
 """
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -49,8 +50,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
+from catalogue.forms import SLOT_STARTS
 from catalogue.models import Cart, Category, Order, Product
-from consignments.models import Consignment, Inspection, PricingSetting
+from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
 # media/products/demo-001/ (see media/products/README.txt). Every product must have some.
@@ -127,10 +129,6 @@ CUSTOMERS = [
 # Answers use the same lowercase text the sell form saves for brand, model and serial.
 
 from catalogue.seed_data import ITEMS  # noqa: E402  (the demo product list)
-
-# ------------------------------------------------------------------- photos
-PHOTO_VIEWS = ["front", "back", "left", "right", "top", "bottom"]
-
 
 # ------------------------------------------------------------------ command
 class Command(BaseCommand):
@@ -251,8 +249,8 @@ class Command(BaseCommand):
                 if via == "accept":
                     consignment.accept_revised_price()   # agreed price becomes the revised price, then listed
                 else:
-                    consignment.decline_revised_price()  # return_to_owner
-            elif final_status in ("listed", "sold", "paid"):
+                    consignment.retrieve_in_store()
+            elif final_status in ("listed", "expired", "sold", "paid"):
                 consignment.list_for_sale()  # creates the Product and sets status to listed
                 if "expires_in_days" in item:
                     Product.objects.filter(consignment=consignment).update(
@@ -273,16 +271,23 @@ class Command(BaseCommand):
     def make_order(self, consignment, buyer, spec):
         """One Order row per product, like checkout_pay creates."""
         now = timezone.now()
-        delivery_in = spec["delivery_in_days"]
         delivered = spec["status"] == "delivered"
+        delivery_in = spec["delivery_in_days"]
+        if spec["method"] == "pickup" or delivery_in is None: #pickups have no delivery date
+            delivery_at = None
+        else: #same hours the checkout offers; the day picks the slot so the demo shows a mix
+            day = timezone.localdate() + timedelta(days=delivery_in)
+            slot_start = SLOT_STARTS[delivery_in % len(SLOT_STARTS)]
+            delivery_at = timezone.make_aware(datetime.combine(day, time(slot_start)))
         Order.objects.create(
             buyer=buyer, product=consignment.product,
             order_at=now - timedelta(days=spec["placed_days_ago"]),
             delivery_method=spec["method"],
             delivery_address=spec["address"], delivery_postal_code=spec["postal"],
             status=spec["status"],
-            to_delivery_date_time=None if delivery_in is None else now + timedelta(days=delivery_in),
-            completed_date_time=(now - timedelta(days=2)) if delivered else None,
+            to_delivery_date_time=delivery_at,
+            completed_date_time=(now - timedelta(days=spec.get("delivered_days_ago", 2))) if delivered else None,
+            **Order.purchase_terms(consignment.product),
         )
 
     def make_inspection(self, index, consignment, spec):
@@ -295,22 +300,20 @@ class Command(BaseCommand):
             condition_answers={**consignment.condition_answers, **spec.get("cond_changes", {})},
             revised_price=revised, grade=spec["grade"], notes=spec.get("notes", ""),
         )
-        real_photos = self.real_photos(consignment.serial_number)
+        photo_folder = spec.get("photos_from", consignment.serial_number) #some demo items reuse another product's photos
+        real_photos = self.real_photos(photo_folder)
         if not real_photos:
             raise CommandError(
                 f"{consignment.serial_number}: no photos in media/products/{consignment.serial_number}/. "
                 f"Put them there as 1.webp, 2.webp ... (every product needs at least one photo)."
             )
-        for number, view in enumerate(PHOTO_VIEWS):
-            field = getattr(inspection, f"photo_{view}")
-            # Photo 1 is the main picture. A product with fewer than six photos repeats from
-            # the first, so the six required photo fields are always filled; the product page
-            # skips the repeats.
-            photo = real_photos[number % len(real_photos)]
-            # Point the field at the file already in media/products (no copy), so the same
-            # picture is not stored twice and media/consignment stays empty.
-            field.name = f"products/{consignment.serial_number}/{photo.name}"
+        # Photo 1 is the main photo, the rest are the other photos. The fields point at the
+        # files already in media/products (no copy), so media/consignment stays empty.
+        folder = f"products/{photo_folder}"
+        inspection.main_photo.name = f"{folder}/{real_photos[0].name}"
         inspection.save()
+        for photo in real_photos[1:]:
+            InspectionPhoto.objects.create(inspection=inspection, image=f"{folder}/{photo.name}")
 
     def real_photos(self, product_id):
         """Photos in media/products/<product id>, in order (1.webp, 2.webp ...), or [] if none."""

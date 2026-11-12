@@ -55,21 +55,21 @@ CONDITION_ODDS = {
 
 # Brand price multipliers (lowercase, as SellForm saves them).
 BRANDS = {
-    "Processors": {"intel": 1.00, "amd": 0.97},
-    "Graphics Cards": {"asus": 1.06, "msi": 1.04, "gigabyte": 1.00, "zotac": 0.95, "sapphire": 0.98,
+    "Processor": {"intel": 1.00, "amd": 0.97},
+    "Graphics Card": {"asus": 1.06, "msi": 1.04, "gigabyte": 1.00, "zotac": 0.95, "sapphire": 0.98,
                        "palit": 0.93, "powercolor": 0.97, "nvidia": 1.05},
     "RAM": {"corsair": 1.05, "g.skill": 1.04, "kingston": 1.00, "crucial": 0.98, "teamgroup": 0.93,
             "adata": 0.95, "patriot": 0.94, "lexar": 0.92},
     "Internal Storage": {"samsung": 1.08, "wd": 1.00, "crucial": 0.97, "kingston": 0.95, "seagate": 0.92,
                          "lexar": 0.93, "adata": 0.94, "kioxia": 0.96},
-    "PC Cases": {"lian li": 1.10, "fractal design": 1.08, "hyte": 1.05, "corsair": 1.03, "nzxt": 1.02,
+    "PC Case": {"lian li": 1.10, "fractal design": 1.08, "hyte": 1.05, "corsair": 1.03, "nzxt": 1.02,
                  "phanteks": 1.04, "cooler master": 0.97, "montech": 0.92},
-    "CPU Coolers": {"arctic": 0.98, "lian li": 1.08, "id-cooling": 0.92, "thermalright": 0.95,
+    "CPU Cooler": {"arctic": 0.98, "lian li": 1.08, "id-cooling": 0.92, "thermalright": 0.95,
                     "cooler master": 0.97, "asus": 1.06, "corsair": 1.05, "noctua": 1.12},
-    "Motherboards": {"asus": 1.08, "gigabyte": 1.00, "msi": 1.03, "asrock": 0.92},
-    "PC Case Fans": {"corsair": 1.05, "arctic": 0.92, "lian li": 1.10, "nzxt": 1.00, "noctua": 1.15,
+    "Motherboard": {"asus": 1.08, "gigabyte": 1.00, "msi": 1.03, "asrock": 0.92},
+    "PC Case Fan": {"corsair": 1.05, "arctic": 0.92, "lian li": 1.10, "nzxt": 1.00, "noctua": 1.15,
                      "tecware": 0.90},
-    "Monitors": {"asus": 1.06, "gigabyte": 1.00, "msi": 1.02, "aoc": 0.92, "philips": 0.90,
+    "Monitor": {"asus": 1.06, "gigabyte": 1.00, "msi": 1.02, "aoc": 0.92, "philips": 0.90,
                  "acer": 0.95, "lg": 1.08, "samsung": 1.10},
 }
 
@@ -88,7 +88,7 @@ def blank_row(category):
 
 
 def processors():
-    row = blank_row("Processors")
+    row = blank_row("Processor")
     row["cores"] = int(pick([4, 6, 8, 12, 16, 24], [0.15, 0.30, 0.25, 0.15, 0.10, 0.05]))
     row["threads"] = row["cores"] * int(pick([1, 2], [0.2, 0.8]))
     row["integrated_graphics"] = pick(["Yes", "No"], [0.6, 0.4])
@@ -98,7 +98,7 @@ def processors():
 
 
 def graphics_cards():
-    row = blank_row("Graphics Cards")
+    row = blank_row("Graphics Card")
     row["chipset_maker"] = pick(["Nvidia", "AMD", "Intel"], [0.65, 0.30, 0.05])
     row["vram_gb"] = int(pick([4, 6, 8, 10, 12, 16, 24, 32], [0.08, 0.12, 0.28, 0.08, 0.14, 0.18, 0.08, 0.04]))
     if row["vram_gb"] <= 6:
@@ -146,7 +146,7 @@ def internal_storage():
 
 
 def pc_cases():
-    row = blank_row("PC Cases")
+    row = blank_row("PC Case")
     row["case_type"] = pick(["Mini tower", "Mid tower", "Full tower"], [0.15, 0.65, 0.20])
     boards = {"Mini tower": ["Mini-ITX", "Micro-ATX"], "Mid tower": ["Micro-ATX", "ATX"], "Full tower": ["ATX", "E-ATX"]}
     row["motherboard_support"] = pick(boards[row["case_type"]])
@@ -158,7 +158,7 @@ def pc_cases():
 
 
 def cpu_coolers():
-    row = blank_row("CPU Coolers")
+    row = blank_row("CPU Cooler")
     row["cooler_type"] = pick(["Air", "AIO liquid"], [0.55, 0.45])
     row["lighting"] = pick(["None", "RGB", "ARGB"], [0.30, 0.20, 0.50])
     if row["cooler_type"] == "Air":
@@ -172,7 +172,7 @@ def cpu_coolers():
 
 
 def motherboards():
-    row = blank_row("Motherboards")
+    row = blank_row("Motherboard")
     row["form_factor"] = pick(["Mini-ITX", "Micro-ATX", "ATX", "E-ATX"], [0.15, 0.25, 0.52, 0.08])
     row["memory_type"] = pick(["DDR4", "DDR5"], [0.40, 0.60])
     price = {"Mini-ITX": 90, "Micro-ATX": 70, "ATX": 110, "E-ATX": 230}[row["form_factor"]]
@@ -181,7 +181,7 @@ def motherboards():
 
 
 def pc_case_fans():
-    row = blank_row("PC Case Fans")
+    row = blank_row("PC Case Fan")
     row["size_mm"] = int(pick([92, 120, 140], [0.10, 0.65, 0.25]))
     row["quantity"] = int(pick([1, 2, 3, 5], [0.30, 0.25, 0.35, 0.10]))
     row["lighting"] = pick(["None", "RGB", "ARGB"], [0.30, 0.30, 0.40])
@@ -191,7 +191,7 @@ def pc_case_fans():
 
 
 def monitors():
-    row = blank_row("Monitors")
+    row = blank_row("Monitor")
     fhd, qhd, uw, uhd, suw = (
         "1920x1080 (Full HD)", "2560x1440 (QHD)", "3440x1440 (Ultrawide QHD)",
         "3840x2160 (4K)", "5120x1440 (Super Ultrawide)",
@@ -226,9 +226,9 @@ def check_against_seed_core(row):
 
 
 MAKERS = {
-    "Processors": processors, "Graphics Cards": graphics_cards, "RAM": ram,
-    "Internal Storage": internal_storage, "PC Cases": pc_cases, "CPU Coolers": cpu_coolers,
-    "Motherboards": motherboards, "PC Case Fans": pc_case_fans, "Monitors": monitors,
+    "Processor": processors, "Graphics Card": graphics_cards, "RAM": ram,
+    "Internal Storage": internal_storage, "PC Case": pc_cases, "CPU Cooler": cpu_coolers,
+    "Motherboard": motherboards, "PC Case Fan": pc_case_fans, "Monitor": monitors,
 }
 missing = set(CATEGORIES) ^ set(MAKERS)
 if missing:

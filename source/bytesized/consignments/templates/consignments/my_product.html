@@ -5,50 +5,77 @@
 {% block content %}
     <h1>My products</h1>
 
-    <h2>Listed products</h2>
-    {% if listed_consignments %}
-        <ul>
-            {% for consignment in listed_consignments %}
-                <li>
-                    <h2>{{ consignment.brand }} {{ consignment.model_name }}</h2>
-                    <p>Status: {{ consignment.get_status_display }}</p>
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>You have yet to sell any products</p>
-    {% endif %}
+    {% if status_groups %}
+        {% for status_label, consignments in status_groups %}
+            <section class="my-product">
+                <h2 class="my-product__title">{{ status_label }}</h2>
+                {% for consignment in consignments %}
+                    <div class="my-product__body">
+                        {% if consignment.inspection %}
+                            <img class="my-product__image" src="{{ consignment.inspection.main_photo.url }}" alt="{{ consignment.brand }} {{ consignment.model_name }}">
+                        {% else %}
+                            <div class="my-product__no-image">Image will only be available after inspection</div>
+                        {% endif %}
+                        <div class="my-product__details">
+                            <h3 class="my-product__name">{{ consignment.brand|upper }} {{ consignment.model_name }}</h3>
+                            <p>Previously estimated price: ${{ consignment.suggested_price|floatformat:2 }}</p>
 
-    <h2>Your consignments</h2>
-    {% if consignments %}
-        <ul>
-            {% for consignment in consignments %}
-                <li>
-                    <h2>{{ consignment.brand }} {{ consignment.model_name }}</h2>
-                    <p>Status: {{ consignment.get_status_display }}</p>
+                            {% if consignment.status == "revised_price" %}
+                                <p>
+                                    Previously agreed price: ${{ consignment.agreed_price|floatformat:2 }}
+                                    &rarr;
+                                    <span class="my-product__revised">Revised price: ${{ consignment.inspection.revised_price|floatformat:2 }}</span>
+                                </p>
+                            {% else %}
+                                <p class="my-product__agreed">Agreed price: {% if consignment.agreed_price %}${{ consignment.agreed_price|floatformat:2 }}{% else %}-{% endif %}</p>
+                            {% endif %}
 
-                    {% if consignment.status == "revised_price" %}
-                        <p>
-                            Agreed ${{ consignment.agreed_price|floatformat:2 }}
-                            &rarr;
-                            Revised ${{ consignment.inspection.revised_price|floatformat:2 }}
-                        </p>
-                        <form method="post" style="display: inline;">
-                            {% csrf_token %}
-                            <input type="hidden" name="consignment" value="{{ consignment.pk }}">
-                            <input type="hidden" name="action" value="agree">
-                            <button type="submit">Agree</button>
-                        </form>
-                        <form method="post" style="display: inline;">
-                            {% csrf_token %}
-                            <input type="hidden" name="consignment" value="{{ consignment.pk }}">
-                            <input type="hidden" name="action" value="retrieve">
-                            <button type="submit">Retrieve product</button>
-                        </form>
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ul>
+                            {% if consignment.status == "expired" %}
+                                <p class="my-product__revised">Listing expired. {{ consignment.decision_days_left }} day{{ consignment.decision_days_left|pluralize }} left to decide.</p>
+                            {% endif %}
+
+                            {% if consignment.withdrawal_penalty %}
+                                <p class="my-product__revised">Early withdrawal penalty: ${{ consignment.withdrawal_penalty|floatformat:2 }}</p>
+                            {% endif %}
+
+                            {% if consignment.status == "listed" %}
+                                <p>Listed for {{ consignment.product.days_listed }} day{{ consignment.product.days_listed|pluralize }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="my-product__actions">
+                            {% if consignment.status == "revised_price" %}
+                                <form method="post">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="consignment" value="{{ consignment.pk }}">
+                                    <input type="hidden" name="action" value="agree">
+                                    <button type="submit">Agree to new price</button>
+                                </form>
+                            {% endif %}
+                            {% if consignment.status == "expired" %}
+                                <a class="btn" href="{% url 'consignments:relist' consignment.pk %}">Relist for sale</a>
+                            {% endif %}
+                            {% if consignment.status == "revised_price" or consignment.status == "expired" %}
+                                <form method="post">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="consignment" value="{{ consignment.pk }}">
+                                    <input type="hidden" name="action" value="retrieve">
+                                    <button type="submit">Retrieve product</button>
+                                </form>
+                            {% endif %}
+                            {% if consignment.status == "quoted" %}
+                                <a class="btn" href="{% url 'consignments:quote' consignment.pk %}">Resume quote</a>
+                            {% endif %}
+                            {% if consignment.status == "listed" %}
+                                <a class="btn" href="{% url 'consignments:withdraw' consignment.pk %}">Withdraw product early</a>
+                            {% endif %}
+                            {% if consignment.product %}
+                                <a class="btn" href="{% url 'catalogue:product_detail' consignment.product.pk %}">View product</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </section>
+        {% endfor %}
     {% else %}
         <p>You have no products.</p>
     {% endif %}

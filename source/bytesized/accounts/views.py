@@ -88,7 +88,7 @@ def customer_profile(request):
 @staff_required
 def staff_home(request):
     to_return = Consignment.objects.filter(
-        status="return_to_owner",
+        status="retrieve_in_store",
     ).order_by("handover_day")
     to_receive = Consignment.objects.filter(
         status = "agreed"
