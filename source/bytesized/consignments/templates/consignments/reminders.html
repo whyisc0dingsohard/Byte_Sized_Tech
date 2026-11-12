@@ -5,35 +5,33 @@
 {% block content %}
     <h1>Sellers to message</h1>
 
-    {% if to_remind %}
-        <table border="1" cellpadding="6">
-            <tr>
-                <th>ID</th>
-                <th>Item</th>
-                <th>Seller</th>
-                <th>Phone</th>
-                <th>SMS ok?</th>
-                <th>Reason</th>
-                <th></th>
-            </tr>
-            {% for consignment in to_remind %}
-                <tr>
-                    <td>{{ consignment.pk }}</td>
-                    <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
-                    <td>{{ consignment.seller.username }}</td>
-                    <td>{{ consignment.seller.customer_profile.phone_number }}</td>
-                    <td>{% if consignment.seller.customer_profile.sms_reminders %}Yes{% else %}No{% endif %}</td>
-                    <td>{{ consignment.get_status_display }}</td>
-                    <td>
-                        <form method="post" action="{% url 'consignments:mark_reminded' consignment.pk %}">
-                            {% csrf_token %}
-                            <button type="submit">Mark messaged</button>
-                        </form>
-                    </td>
-                </tr>
-            {% endfor %}
-        </table>
-    {% else %}
-        <p>No sellers to message.</p>
-    {% endif %}
+    <div class="staff-card">
+        {% if to_remind %}
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Item</th><th>Seller</th><th>Phone</th><th>SMS ok?</th><th>Reason</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for consignment in to_remind %}
+                        <tr>
+                            <td class="muted">{{ consignment.pk }}</td>
+                            <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                            <td>{{ consignment.seller.username }}</td>
+                            <td>{{ consignment.seller.customer_profile.phone_number|default:"-" }}</td>
+                            <td>{% if consignment.seller.customer_profile.sms_reminders %}Yes{% else %}<span class="muted">No</span>{% endif %}</td>
+                            <td><span class="status status--{{ consignment.status }}">{{ consignment.get_status_display }}</span></td>
+                            <td>
+                                <form method="post" action="{% url 'consignments:mark_reminded' consignment.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit">Mark messaged</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">No sellers to message.</p>
+        {% endif %}
+    </div>
 {% endblock %}

@@ -4,115 +4,127 @@
 
 {% block content %}
     <h1>Staff home</h1>
-    <p><a href="{% url 'catalogue:staff_orders' %}">Orders to fulfil</a></p>
-    <p><a href="{% url 'consignments:reminders' %}">Sellers to message</a></p>
-    <h2>Waiting for handover</h2>
 
-    {% if to_receive %}
-        <table border="1" cellpadding="6">
-            <tr>
-                <th>ID</th>
-                <th>Item</th>
-                <th>Seller</th>
-                <th>Handover day</th>
-                <th>Agreed price</th>
-                <th></th>
-            </tr>
-            {% for consignment in to_receive %}
-                <tr>
-                    <td>{{ consignment.pk }}</td>
-                    <td>{{ consignment.brand }} {{ consignment.model_name }}</td>
-                    <td>{{ consignment.seller.username }}</td>
-                    <td>{{ consignment.handover_day }}</td>
-                    <td>${{ consignment.agreed_price }}</td>
-                    <td>
-                        <form method="post" action="{% url 'consignments:mark_received' consignment.pk %}">
-                            {% csrf_token %}
-                            <button type="submit">Mark received</button>
-                        </form>
-                    </td>
-                </tr>
-            {% endfor %}
-        </table>
-    {% else %}
-        <p>Nothing waiting for handover.</p>
-    {% endif %}
+    <div class="staff-links">
+        <a class="btn btn--light" href="{% url 'catalogue:staff_orders' %}">Orders to fulfil</a>
+        <a class="btn btn--light" href="{% url 'consignments:reminders' %}">Sellers to message</a>
+        {% if user.role == "manager" %}
+            <a class="btn btn--light" href="{% url 'consignments:manage_photos' %}">Update product photos</a>
+        {% endif %}
+    </div>
 
-    <h2>Waiting for inspection</h2>
+    <section class="staff-section">
+        <h2>Waiting for handover <span class="count">{{ to_receive|length }}</span></h2>
+        <div class="staff-card">
+            {% if to_receive %}
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Item</th><th>Seller</th><th>Handover day</th><th>Agreed price</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {% for consignment in to_receive %}
+                            <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.seller.username }}</td>
+                                <td>{{ consignment.handover_day|date:"j M Y" }}</td>
+                                <td>${{ consignment.agreed_price }}</td>
+                                <td>
+                                    <form method="post" action="{% url 'consignments:mark_received' consignment.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit">Mark received</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty-state">Nothing waiting for handover.</p>
+            {% endif %}
+        </div>
+    </section>
 
-    {% if to_inspect %}
-        <table border="1" cellpadding="6">
-            <tr>
-                <th>ID</th>
-                <th>Item</th>
-                <th>Seller</th>
-                <th>Handover day</th>
-                <th>Agreed price</th>
-                <th></th>
-            </tr>
-            {% for consignment in to_inspect %}
-                <tr>
-                    <td>{{ consignment.pk }}</td>
-                    <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
-                    <td>{{ consignment.seller.username}}</td>
-                    <td>{{ consignment.handover_day }}</td>
-                    <td>${{ consignment.agreed_price }}</td>
-                    <td><a href="{% url 'consignments:inspect' consignment.pk %}">Inspect</a></td>
-                </tr>
-            {% endfor %}
-        </table>
-    {% else %}
-        <p>Nothing to inspect.</p>
-    {% endif %}
+    <section class="staff-section">
+        <h2>Waiting for inspection <span class="count">{{ to_inspect|length }}</span></h2>
+        <div class="staff-card">
+            {% if to_inspect %}
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Item</th><th>Seller</th><th>Handover day</th><th>Agreed price</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {% for consignment in to_inspect %}
+                            <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.seller.username }}</td>
+                                <td>{{ consignment.handover_day|date:"j M Y" }}</td>
+                                <td>${{ consignment.agreed_price }}</td>
+                                <td><a class="btn" href="{% url 'consignments:inspect' consignment.pk %}">Inspect</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty-state">Nothing to inspect.</p>
+            {% endif %}
+        </div>
+    </section>
 
-    <h2>Waiting to return to owner</h2>
+    <section class="staff-section">
+        <h2>Waiting for retrieval in store <span class="count">{{ to_return|length }}</span></h2>
+        <div class="staff-card">
+            {% if to_return %}
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Item</th><th>Seller</th><th>Handover day</th><th>Agreed price</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {% for consignment in to_return %}
+                            <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.seller.username }}</td>
+                                <td>{{ consignment.handover_day|date:"j M Y" }}</td>
+                                <td>${{ consignment.agreed_price }}</td>
+                                <td>
+                                    <form method="post" action="{% url 'consignments:mark_returned' consignment.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit">Mark returned</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty-state">Nothing waiting for retrieval.</p>
+            {% endif %}
+        </div>
+    </section>
 
-    {% if to_return %}
-        <table border="1" cellpadding="6">
-            <tr>
-                <th>ID</th>
-                <th>Item</th>
-                <th>Seller</th>
-                <th>Handover day</th>
-                <th>Agreed price</th>
-                <th></th>
-            </tr>
-            {% for consignment in to_return %}
-                <tr>
-                    <td>{{ consignment.pk }}</td>
-                    <td>{{ consignment.brand }} {{ consignment.model_name }}</td>
-                    <td>{{ consignment.seller.username }}</td>
-                    <td>{{ consignment.handover_day }}</td>
-                    <td>${{ consignment.agreed_price }}</td>
-                    <td>
-                        <form method="post" action="{% url 'consignments:mark_returned' consignment.pk %}">
-                            {% csrf_token %}
-                            <button type="submit">Mark returned</button>
-                        </form>
-                    </td>
-                </tr>
-            {% endfor %}
-        </table>
-    {% else %}
-        <p>Nothing to return.</p>
-    {% endif %}
-
-    <h2>Recommendation model</h2>
-    <p>Picks the products in each customer's "Recommended for you" row on the catalogue.</p>
-    {% if rec_model %}
-        <table border="1" cellpadding="6">
-            <tr><th>Algorithm</th><td>{{ rec_model.algorithm }}</td></tr>
-            <tr><th>Last trained</th><td>{{ rec_model.trained_at|date:"j M Y, g:i A" }}</td></tr>
-            <tr><th>Trained on</th><td>{{ rec_model.rows }} rows from {{ rec_model.shoppers }} {{ rec_model.data }} shoppers</td></tr>
-            <tr><th>Test hit rate</th><td>{% widthratio rec_model.hit_rate 1 100 %}% (best rule without ML: {% widthratio rec_model.baseline_hit_rate 1 100 %}%)</td></tr>
-            <tr><th>Browsing events logged</th><td>{{ events_logged }} ({{ rec_model.new_events }} since last trained)</td></tr>
-        </table>
-    {% else %}
-        <p>Not trained yet. Run <code>python ml/training/train_rec_model.py</code> from source/bytesized.</p>
-    {% endif %}
-    <p>
-        <button type="button" disabled>Retrain now</button>
-        <span class="history-note">Pending: retraining on new browsing data is not built yet</span>
-    </p>
-
+    <section class="staff-section">
+        <h2>Recommendation model</h2>
+        <p class="muted">Picks the products in each customer's "Recommended for you" row on the catalogue.</p>
+        <div class="staff-card">
+            {% if rec_model %}
+                <table>
+                    <tbody>
+                        <tr><th>Algorithm</th><td>{{ rec_model.algorithm }}</td></tr>
+                        <tr><th>Last trained</th><td>{{ rec_model.trained_at|date:"j M Y, g:i A" }}</td></tr>
+                        <tr><th>Trained on</th><td>{{ rec_model.rows }} rows from {{ rec_model.shoppers }} {{ rec_model.data }} shoppers</td></tr>
+                        <tr><th>Test hit rate</th><td>{% widthratio rec_model.hit_rate 1 100 %}% (best rule without ML: {% widthratio rec_model.baseline_hit_rate 1 100 %}%)</td></tr>
+                        <tr><th>Browsing events logged</th><td>{{ events_logged }} ({{ rec_model.new_events }} since last trained)</td></tr>
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty-state">Not trained yet. Run <code>python ml/training/train_rec_model.py</code> from source/bytesized.</p>
+            {% endif %}
+        </div>
+        <p>
+            <button type="button" disabled>Retrain now</button>
+            <span class="history-note">Pending: retraining on new browsing data is not built yet</span>
+        </p>
+    </section>
 {% endblock %}

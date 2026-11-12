@@ -193,3 +193,29 @@ class RelistForm(forms.Form): #the new, lower price for an expired product
                 f"The new price must be lower than the current price of ${self.consignment.agreed_price:.2f}."
             )
         return new_price
+
+class PhotoUpdateForm(forms.ModelForm):
+    other_photos = MultipleImageField(required=False, label="Add other photos")
+    remove_photos = forms.ModelMultipleChoiceField(
+        queryset=InspectionPhoto.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="Remove these photos",
+    )
+
+    class Meta:
+        model = Inspection
+        fields = ("main_photo",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["remove_photos"].queryset = self.instance.other_photos.all()
+        self.fields["remove_photos"].label_from_instance = lambda photo: photo.image.name.split("/")[-1]  # show the file name
+
+    def save(self):
+        inspection = super().save()
+        for photo in self.cleaned_data["remove_photos"]:
+            photo.delete()
+        for image in self.cleaned_data["other_photos"]:
+            InspectionPhoto.objects.create(inspection=inspection, image=image)
+        return inspection

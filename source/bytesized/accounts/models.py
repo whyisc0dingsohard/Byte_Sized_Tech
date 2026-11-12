@@ -11,6 +11,7 @@ class User(AbstractUser):
         choices=[
             ("customer", "Customer"),
             ("staff", "Staff"),
+            ("manager", "Manager")
         ],
         default="customer",
     )
