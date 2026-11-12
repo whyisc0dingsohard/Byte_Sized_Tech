@@ -12,6 +12,7 @@
                 <th>Product</th>
                 <th>Buyer</th>
                 <th>Method</th>
+                <th>Delivery date</th>
                 <th>Address</th>
                 <th>Status</th>
                 <th>Next step</th>
@@ -22,6 +23,7 @@
                     <td>{{ order.product }}</td>
                     <td>{{ order.buyer.username }}</td>
                     <td>{{ order.get_delivery_method_display }}</td>
+                    <td>{% if order.delivery_method == "pickup" %}Pickup{% else %}{{ order.to_delivery_date_time|date:"j M Y, g:i A"|default:"-" }}{% endif %}</td>
                     <td>{{ order.delivery_address|default:"-" }} {{ order.delivery_postal_code }}</td>
                     <td>{{ order.get_status_display }}</td>
                     <td>
@@ -30,7 +32,6 @@
                             {% if order.status == "paid" %}
                                 <button type="submit" name="action" value="pack">Mark packed</button>
                             {% elif order.status == "packed" %}
-                                {{ date_form.delivery_date_time }}
                                 <button type="submit" name="action" value="deliver">Mark delivering</button>
                             {% elif order.status == "delivering" %}
                                 <button type="submit" name="action" value="complete">Mark delivered</button>

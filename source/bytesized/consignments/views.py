@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from accounts.decorators import staff_required
@@ -257,3 +258,22 @@ def mark_returned(request, pk):
     consignment.mark_returned()
     messages.success(request, f"Consignment {consignment.pk} marked as returned to owner.")
     return redirect("accounts:staff_home")
+
+@staff_required
+def reminders(request):
+    to_remind = (
+        Consignment.objects
+        .filter(status__in=["expired", "retrieve_in_store", "revised_price"])
+        .exclude(reminded_status=F("status"))
+        .select_related("seller__customer_profile")
+        .order_by("pk")
+    )
+    return render(request, "consignments/reminders.html", {"to_remind": to_remind})
+
+@staff_required
+@require_POST
+def mark_reminded(request, pk):
+    consignment = get_object_or_404(Consignment, pk=pk)
+    consignment.mark_reminded()
+    messages.success(request, f"Seller of consignment {consignment.pk} marked as messaged.")
+    return redirect("consignments:reminders")

@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from accounts.decorators import staff_required
 
-from .forms import CheckoutForm, DeliveryDateForm
+from .forms import CheckoutForm
 from consignments.models import Consignment, PricingSetting
 
 from .models import Cart, Order, Product
@@ -375,9 +375,9 @@ def staff_orders(request):
     orders = (
         Order.objects.exclude(status="delivered")
         .select_related("product", "buyer")
-        .order_by("order_at")
+        .order_by(F("to_delivery_date_time").asc(nulls_last=True), "order_at")  # soonest delivery first, pickups last
     )
-    return render(request, "catalogue/staff_orders.html", {"orders": orders, "date_form": DeliveryDateForm()})
+    return render(request, "catalogue/staff_orders.html", {"orders": orders})
 
 
 @staff_required
@@ -389,11 +389,7 @@ def update_order(request, pk):
         if action == "pack":
             order.mark_packed()
         elif action == "deliver":
-            form = DeliveryDateForm(request.POST)
-            if not form.is_valid():
-                messages.error(request, "Enter a delivery date and time that isn't in the past.")
-                return redirect("catalogue:staff_orders")
-            order.mark_delivering(form.cleaned_data["delivery_date_time"])
+            order.mark_delivering()
         elif action == "complete":
             order.mark_delivered()
         else:
