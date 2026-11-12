@@ -1,6 +1,7 @@
 """
 Recommendation model: picks the listed products for a customer's "Recommended for you"
-row on the catalogue home page. The model is trained by ml/training/train_rec_model.py.
+row on the catalogue home page (recommend_for), and the "Similar products" row on a
+product page (similar_to). The model is trained by ml/training/train_rec_model.py.
 """
 
 import json
@@ -63,25 +64,56 @@ def recommend_for(user, products, limit=12):
             product for product in products
             if product.consignment.seller_id != user.pk and product.pk not in in_cart  # not their own, not already in cart
         ]
-        if not candidates:
-            return []
-
         profile = build_profile(events, timezone.now())
-        listings = [
-            {
-                "category": product.consignment.category.name,
-                "brand": product.consignment.brand,
-                "price": product.price,
-                "discount_percent": product.discount_percent,
-                "days_listed": product.days_listed,
-            }
-            for product in candidates
-        ]
-        rows = [pair_features(profile, listing) for listing in listings]
-        chances = model.predict_proba(pd.DataFrame(rows, columns=FEATURES))[:, 1]  # chance of picking each one
-
-        ranked = sorted(zip(chances, candidates, rows, listings), key=lambda item: item[0], reverse=True)[:limit]
-        return [(product, reason(row, listing)) for _, product, row, listing in ranked]
+        ranked = rank(model, profile, candidates, limit)
+        return [(product, reason(row, listing)) for product, row, listing in ranked]
     except Exception:  # the home page must still load if the model breaks
         logger.exception("Recommendations failed")
         return []
+
+
+def similar_to(product, products, user, limit=8):
+    """Up to `limit` products from `products` that are like `product`, best first.
+    Uses the same model: it scores what a shopper whose only interest is this product would pick,
+    so the same brand and a similar price and discount score highest. Products in the same
+    category are always shown first.
+    Works for visitors too. Empty if anything goes wrong."""
+    try:
+        model = load_model()
+        if model is None:
+            return []
+        now = timezone.now()
+        profile = build_profile([{**listing_of(product), "event_type": "view", "created_at": now}], now)
+        candidates = [
+            other for other in products
+            if other.pk != product.pk and other.consignment.seller_id != user.pk  # not itself, not the viewer's own
+        ]
+        ranked = [other for other, _, _ in rank(model, profile, candidates, len(candidates))]
+        # the same kind of part always comes first (in the model's order), then the best of the rest
+        same_category = [other for other in ranked if other.consignment.category_id == product.consignment.category_id]
+        return (same_category + [other for other in ranked if other not in same_category])[:limit]
+    except Exception:  # the product page must still load if the model breaks
+        logger.exception("Similar products failed")
+        return []
+
+
+def listing_of(product):
+    """The product details the features need."""
+    return {
+        "category": product.consignment.category.name,
+        "brand": product.consignment.brand,
+        "price": product.price,
+        "discount_percent": product.discount_percent,
+        "days_listed": product.days_listed,
+    }
+
+
+def rank(model, profile, candidates, limit):
+    """The `limit` candidates the model gives the highest chance of being picked, as (product, features, listing)."""
+    if not candidates:
+        return []
+    listings = [listing_of(product) for product in candidates]
+    rows = [pair_features(profile, listing) for listing in listings]
+    chances = model.predict_proba(pd.DataFrame(rows, columns=FEATURES))[:, 1]  # chance of picking each one
+    ranked = sorted(zip(chances, candidates, rows, listings), key=lambda item: item[0], reverse=True)[:limit]
+    return [(product, row, listing) for _, product, row, listing in ranked]

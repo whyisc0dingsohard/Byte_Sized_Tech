@@ -528,6 +528,13 @@ button:hover,
     color: var(--muted);
 }
 
+/* Why a product is in the "Recommended for you" row, e.g. "CORSAIR, a brand you like" */
+.product-card__reason {
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: var(--brand);
+}
+
 /* Cart page: the photo gets a "Product Sold" banner across it when the item can no longer be bought */
 .cart-item__photo {
     position: relative;

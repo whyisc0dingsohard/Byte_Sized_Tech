@@ -96,5 +96,23 @@
     {% else %}
         <p>Nothing to return.</p>
     {% endif %}
-    
+
+    <h2>Recommendation model</h2>
+    <p>Picks the products in each customer's "Recommended for you" row on the catalogue.</p>
+    {% if rec_model %}
+        <table border="1" cellpadding="6">
+            <tr><th>Algorithm</th><td>{{ rec_model.algorithm }}</td></tr>
+            <tr><th>Last trained</th><td>{{ rec_model.trained_at|date:"j M Y, g:i A" }}</td></tr>
+            <tr><th>Trained on</th><td>{{ rec_model.rows }} rows from {{ rec_model.shoppers }} {{ rec_model.data }} shoppers</td></tr>
+            <tr><th>Test hit rate</th><td>{% widthratio rec_model.hit_rate 1 100 %}% (best rule without ML: {% widthratio rec_model.baseline_hit_rate 1 100 %}%)</td></tr>
+            <tr><th>Browsing events logged</th><td>{{ events_logged }} ({{ rec_model.new_events }} since last trained)</td></tr>
+        </table>
+    {% else %}
+        <p>Not trained yet. Run <code>python ml/training/train_rec_model.py</code> from source/bytesized.</p>
+    {% endif %}
+    <p>
+        <button type="button" disabled>Retrain now</button>
+        <span class="history-note">Pending: retraining on new browsing data is not built yet</span>
+    </p>
+
 {% endblock %}

@@ -18,7 +18,9 @@ from accounts.decorators import staff_required
 from .forms import CheckoutForm, ReturnRequestForm, WarrantyClaimForm
 from consignments.models import Consignment, PricingSetting
 
-from .models import Cart, Order, Product
+from ml.recommender import recommend_for, similar_to
+
+from .models import BrowsingEvent, Cart, Order, Product
 
 
 GRADES = ("A", "B", "C")
@@ -123,7 +125,12 @@ def product_list(request):
     sections = [("Newly listed", newest), ("Greatest discounts", discounted)]
     for category, group in groupby(products, key=lambda product: product.consignment.category):
         sections.append((category.name, list(group)))
-    return render(request, "catalogue/home.html", {"products": products, "sections": sections})
+    recommended = recommend_for(request.user, products) #(product, reason) pairs picked by the ML model, empty if none
+    return render(
+        request,
+        "catalogue/home.html",
+        {"products": products, "sections": sections, "recommended": recommended},
+    )
 
 
 def product_detail(request, pk):
@@ -133,6 +140,8 @@ def product_detail(request, pk):
         pk=pk,
     )
     consignment = product.consignment
+    # ?src=rec is on links in the "Recommended for you" row
+    BrowsingEvent.log(request.user, product, "rec_click" if request.GET.get("src") == "rec" else "view")
     specs = [
         (name.replace("_", " ").capitalize(), value)
         for name, value in consignment.specs_answers.items()
@@ -160,6 +169,7 @@ def product_detail(request, pk):
             "back_url": back_url,
             "return_days": setting.return_days, #the terms in force today, shown on the Warranty tab
             "warranty_days": setting.warranty_days_for(consignment.inspection.grade),
+            "similar": similar_to(product, listed_products(), request.user), #picked by the ML model, empty if none
         },
     )
 
@@ -280,6 +290,7 @@ def add_to_cart(request, pk):
             messages.info(request, "Item is already in your cart.")
         else:
             user_cart.add_product(product)
+            BrowsingEvent.log(request.user, product, "cart")
             messages.success(request, "Item added to your cart.")
         if request.POST.get("buy_now"): #the "Buy now" button: go straight to checkout with only this item
             request.session["checkout_product_ids"] = [product.pk]
@@ -388,6 +399,7 @@ def checkout_pay(request):
                         **Order.purchase_terms(product), #return days and warranty
                     )
                     product.consignment.product_paid() #updates status of product
+                    BrowsingEvent.log(request.user, product, "purchase")
                 user_cart.products.remove(*locked_products)
                 del request.session["checkout_product_ids"]
         except ValueError as error:
