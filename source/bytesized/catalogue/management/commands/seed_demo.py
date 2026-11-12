@@ -367,7 +367,29 @@ class Command(BaseCommand):
             if item.get("order"):
                 self.make_order(consignment, users[item["order"]["buyer"]], item["order"])
 
+            self.backdate_listing(index, item, consignment)
+
         self.stdout.write(f"created consignment: {item['serial']} ({final_status})")
+
+    def backdate_listing(self, index, item, consignment):
+        """Products are created with today's listed_at (auto_now_add), so move it back to look like a
+        real shop: sold items were listed a few days before they were bought, other listings over
+        the past couple of weeks. This gives the staff statistics real "days on sale" and "days to sell"."""
+        product = Product.objects.filter(consignment=consignment).first()
+        if product is None:  # never listed (quoted, agreed, received ...)
+            return
+        listing_days = PricingSetting.get().listing_days
+        order = Order.objects.filter(product=product).first()
+        if order is not None:  # listed 3 to 10 days before it was bought
+            listed_at = order.order_at - timedelta(days=3 + index % 8)
+            expires_at = listed_at + timedelta(days=listing_days)
+        elif "expires_in_days" in item:  # keep the expiry the item asks for, and list it a full period before
+            expires_at = product.expires_at
+            listed_at = expires_at - timedelta(days=listing_days)
+        else:  # still on sale, listed 0 to 14 days ago
+            listed_at = timezone.now() - timedelta(days=index % 15)
+            expires_at = listed_at + timedelta(days=listing_days)
+        Product.objects.filter(pk=product.pk).update(listed_at=listed_at, expires_at=expires_at)  # update() skips auto_now_add
 
     def make_order(self, consignment, buyer, spec):
         """One Order row per product, like checkout_pay creates."""
