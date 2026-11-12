@@ -89,11 +89,14 @@ def quote(request, pk):
         payout_price = consignment.suggested_price
     else: #already agreed, so base payout on the price the seller agreed to
         payout_price = consignment.agreed_price
+    setting = PricingSetting.get() #the terms shown before the seller agrees
     return render(
         request,
         "consignments/quote.html",
         {
             "consignment": consignment,
+            "listing_days": setting.listing_days,
+            "penalty_percent": setting.early_withdrawal_fee * 100,
             "specs": readable_answers(consignment.specs_answers),
             "conditions": readable_answers(consignment.condition_answers),
             "form": form if consignment.status == "quoted" else None,

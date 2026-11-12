@@ -34,6 +34,18 @@
         </dl>
     </section>
 
+    <section class="quote-card">
+        <h2 class="quote-card__title">Terms of selling</h2>
+        <ul>
+            <li>Listing period: your product is listed for {{ listing_days }} days. If it has not sold by then, the listing expires and you can relist it at a lower price or retrieve it in store.</li>
+            <li>Commission: {{ commission_percentage|floatformat:"-2" }}% of the sale price is kept as commission, and you receive the rest.</li>
+            <li>Early withdrawal fee: taking your product off sale before it sells costs {{ penalty_percent|floatformat:"-2" }}% of your agreed price.</li>
+        </ul>
+        {% if form %}
+            <p>By clicking Agree you accept these terms.</p>
+        {% endif %}
+    </section>
+
     <section class="quote-card quote-card--price">
         <h2 class="quote-card__title">Price</h2>
         <dl class="quote-list">
