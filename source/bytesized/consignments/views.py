@@ -127,6 +127,7 @@ def my_product(request):
     consignments = (
         request.user.consignments
         .select_related("category", "inspection", "product")
+        .prefetch_related("product__orders__return_request")
         .order_by("-id")
     )
 
@@ -157,19 +158,15 @@ def my_product(request):
             messages.error(request, str(error))
         return redirect("consignments:my_product")
 
-    # higher number = shown nearer the top; later stage of the selling flow ranks higher
+    # lower number = shown nearer the top; later stages of the selling flow sit lower down
     stage_rank = {
+        "revised_price": -3, "expired": -2, "retrieve_in_store": -1, #the seller must react to these, so they are shown first
         "quoted": 0, "agreed": 1, "received": 2, "listed": 3, "sold": 4,
-        "paid": 5, "retrieve_in_store": 6, "returned": 7,
-        "expired": 98,        # the seller needs to act on these two, so they come first
-        "revised_price": 99,
+        "paid": 5, "returned": 6,
     }
-    # same rank -> newest consignment first
-    sorted_consignments = sorted(
-        consignments,
-        key=lambda c: (stage_rank[c.status], c.created_at),
-        reverse=True,
-    )
+    # same rank -> newest consignment first (sorted twice: the second sort keeps the first order within a rank)
+    newest_first = sorted(consignments, key=lambda c: c.created_at, reverse=True)
+    sorted_consignments = sorted(newest_first, key=lambda c: stage_rank[c.status])
 
     # sorted list is already in status order, so groupby puts each status together
     status_groups = [

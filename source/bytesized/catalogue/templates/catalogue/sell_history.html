@@ -18,11 +18,27 @@
                 {% endif %}
                 <div class="my-product__details">
                     <h3 class="my-product__name">{{ consignment.brand|upper }} {{ consignment.model_name }}</h3>
-                    <p>Status: {{ consignment.get_status_display }}</p>
                     <p>Sold on {{ consignment.product.order.order_at|date:"j M Y" }}</p>
                     <p>Sold for ${{ consignment.agreed_price|floatformat:2 }}</p>
-                    <p>Commission ({% widthratio consignment.commission_rate 1 100 %}%): ${{ consignment.commission_amount|floatformat:2 }}</p>
-                    <p class="my-product__agreed">You receive: ${{ consignment.seller_payout|floatformat:2 }}</p>
+                    {% with state=consignment.payout_state order=consignment.product.order %}
+                        {% if state == "returned" %}
+                            <p class="my-product__revised">Returned and relisted</p>
+                            <p class="history-note">The buyer returned this item within the return window, so no payout is due.</p>
+                        {% else %}
+                            <p>Commission ({% widthratio consignment.commission_rate 1 100 %}%): ${{ consignment.commission_amount|floatformat:2 }}</p>
+                            <p class="my-product__agreed">You receive: ${{ consignment.seller_payout|floatformat:2 }}</p>
+                            {% if state == "paid" %}
+                                <p>Paid{% if consignment.paid_at %} on {{ consignment.paid_at|date:"j M Y" }}{% endif %}</p>
+                            {% elif state == "ready" %}
+                                <p>Ready for payout</p>
+                            {% else %}
+                                <p>Waiting for return window{% if order.return_window_ends %}, ends {{ order.return_window_ends|date:"j M Y" }}{% endif %}</p>
+                                {% if not order.return_window_ends %}
+                                    <p class="history-note">The window starts once the item is delivered.</p>
+                                {% endif %}
+                            {% endif %}
+                        {% endif %}
+                    {% endwith %}
                 </div>
             </div>
         {% empty %}

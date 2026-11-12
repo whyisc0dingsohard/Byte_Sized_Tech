@@ -31,7 +31,9 @@
                             <p>Drop off at the store by {{ order.return_window_ends|date:"j M Y" }}</p>
                         {% endif %}
                     {% elif order.return_request.status == "collected" %}
-                        <p>{% if order.return_request.scheduled_return_date %}Picked up{% else %}Dropped off{% endif %} and pending payment</p>
+                        <p>Picked up, on its way back to us</p>
+                    {% elif order.return_request.status == "received" %}
+                        <p>{% if order.return_request.scheduled_return_date %}Picked up{% else %}Dropped off{% endif %}, received by us and pending refund</p>
                     {% elif order.return_request.status == "paid" %}
                         <p>Refunded on {{ order.return_request.refunded_at|date:"j M Y" }}</p>
                     {% endif %}

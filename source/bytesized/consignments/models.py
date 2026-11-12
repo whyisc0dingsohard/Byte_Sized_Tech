@@ -138,6 +138,7 @@ class Consignment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     received_at = models.DateTimeField(null=True, blank=True)
     reminded_status = models.CharField(max_length=20, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True) #set when staff pay the seller out (status becomes "paid")
 
     def clean(self):
         condition_answers = self.condition_answers
@@ -250,6 +251,66 @@ class Consignment(models.Model):
         return self.agreed_price - self.commission_amount
 
     @property
+    def payout_state(self):
+        if self.status == "paid":
+            return "paid"
+        order = self.product.order
+        return_request = getattr(order, "return_request", None)
+        if return_request is not None and return_request.status in ("received", "paid"):
+            return "returned"
+        if return_request is not None or order.status != "delivered" or timezone.now() < order.return_window_ends:
+            return "waiting"
+        return "ready"
+
+    MAIN_STEPS = ["Agreed", "Received", "Listed", "Sold", "Paid"]
+    RETURN_STEPS = ["Agreed", "Received", "Retrieve in store", "Returned"] #the seller took the item back
+
+    @property
+    def timeline(self):
+        # the steps for the strip on My Products, each {"name", "css"}. The last step reached is the current one.
+        reached = {
+            "agreed": 1, "received": 2, "revised_price": 2, "listed": 3, "expired": 3,
+            "sold": 4, "paid": 5, "retrieve_in_store": 3, "returned": 4,
+        }.get(self.status)
+        if reached is None: #quoted: nothing agreed yet
+            return []
+        steps = self.RETURN_STEPS if self.status in ("retrieve_in_store", "returned") else self.MAIN_STEPS
+        return [
+            {"name": name, "css": "is-done is-current" if number == reached else "is-done" if number < reached else ""}
+            for number, name in enumerate(steps, 1)
+        ]
+
+    @property
+    def next_step(self):
+        # one line on My Products saying what happens next
+        if self.status == "sold":
+            state = self.payout_state
+            if state == "returned":
+                return "The buyer returned this item. It has been relisted, and no payout is due."
+            if state == "ready":
+                return "Sold. Your payout is ready and will be paid soon."
+            end = self.product.order.return_window_ends
+            if end:
+                return f"Sold. You are paid after the buyer's return window, which ends {timezone.localtime(end):%d %b %Y}."
+            return "Sold. You are paid after the item is delivered and the buyer's return window ends."
+        if self.status == "paid":
+            if self.paid_at:
+                return f"Paid on {timezone.localtime(self.paid_at):%d %b %Y}."
+            return "Paid."
+        if self.status == "listed":
+            days = self.product.days_left
+            return f"On sale, with {days} day{'s' if days != 1 else ''} left."
+        return {
+            "quoted": "Agree to the quote to continue.",
+            "agreed": f"Hand your item over on {self.handover_day:%d %b %Y}.",
+            "received": "We have your item and are inspecting it.",
+            "revised_price": "Inspection changed your price. Accept the new price, or retrieve your item.",
+            "expired": "Your listing expired. Relist it at a lower price, or retrieve your item.",
+            "retrieve_in_store": "Collect your item in store.",
+            "returned": "Your item has been given back to you.",
+        }[self.status]
+
+    @property
     def early_withdrawal_penalty(self):
         # the cost of withdrawing early: the early withdrawal fee rate applied to the agreed price
         fee_rate = Decimal(str(PricingSetting.get().early_withdrawal_fee))
@@ -268,6 +329,27 @@ class Consignment(models.Model):
     def product_paid(self):
         self.status = "sold"
         self.save(update_fields=["status"])
+
+    def relist_after_return(self):
+        # the buyer returned this item and we have it back, so the same listing goes on sale again for a full
+        # listing period, at the same price. Only a sold item is relisted (a paid one was settled before the return).
+        if self.status != "sold":
+            return
+        with transaction.atomic(): #changes all or nothing
+            now = timezone.now()
+            self.status = "listed"
+            self.save(update_fields=["status"])
+            self.product.listed_at = now #the days listed count starts again
+            self.product.expires_at = now + timedelta(days=PricingSetting.get().listing_days)
+            self.product.save(update_fields=["listed_at", "expires_at"])
+
+    @property
+    def relisted_after_return(self):
+        # true while this listing is a relisting of an item a buyer returned
+        return self.status == "listed" and any(
+            getattr(order, "return_request", None) is not None and order.return_request.status in ("received", "paid")
+            for order in self.product.orders.all()
+        )
 
     def mark_received(self):
         if self.status != "agreed":

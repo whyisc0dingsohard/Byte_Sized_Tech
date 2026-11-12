@@ -215,11 +215,18 @@ def delivered_purchases(user):
 
 
 def completed_sales(user):
-    return ( 
-        Consignment.objects.filter(seller=user, status__in=("sold", "paid"))
-        .select_related("inspection", "product__order")
-        .order_by("-product__order__order_at")
+    # sold or paid items, plus items relisted after a buyer returned them (so the returned sale still shows)
+    consignments = (
+        Consignment.objects.filter(seller=user)
+        .filter(
+            Q(status__in=("sold", "paid"))
+            | Q(status="listed", product__orders__return_request__status__in=("received", "paid"))
+        )
+        .select_related("inspection", "product")
+        .prefetch_related("product__orders__return_request")
+        .distinct()
     )
+    return sorted(consignments, key=lambda consignment: consignment.product.order.order_at, reverse=True) #latest sale first
 
 
 @login_required

@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 
@@ -40,6 +40,12 @@ class Product(models.Model):
 
     def __str__(self):
         return f"{self.consignment.brand} {self.consignment.model_name}"
+
+    @property
+    def order(self):
+        # the latest order for this product, or None (the one that matters: an earlier order was returned)
+        orders = list(self.orders.all()) #uses prefetched orders when the view asked for them
+        return max(orders, key=lambda order: order.order_at) if orders else None
 
     @property
     def price(self):
@@ -102,6 +108,7 @@ class Cart(models.Model):
         self.products.clear()
 
 
+
 class Order(models.Model):
     DELIVERY_METHOD_CHOICES = [
         ("pickup", "Pickup"),
@@ -119,10 +126,10 @@ class Order(models.Model):
         on_delete=models.PROTECT,
         related_name="orders",
     )
-    product = models.OneToOneField(
+    product = models.ForeignKey( #a product can be sold again after a return, so it can have more than one order
         Product,
         on_delete=models.PROTECT,
-        related_name="order",
+        related_name="orders",
     )
     order_at = models.DateTimeField(default=timezone.now)
     delivery_method = models.CharField(
@@ -204,6 +211,7 @@ class ReturnRequest(models.Model):
     STATUS_CHOICES = [
         ("arranging", "Arranging collection date / delivery to store"),
         ("collected", "Collected"),
+        ("received", "Received by us"),
         ("paid", "Refunded"),
     ]
     METHOD_CHOICES = [
@@ -224,6 +232,18 @@ class ReturnRequest(models.Model):
     requested_at = models.DateTimeField(default=timezone.now)
     collected_at = models.DateTimeField(null=True, blank=True) #the "returned on" date, set when collected
     refunded_at = models.DateTimeField(null=True, blank=True) #set when paid
+
+    def mark_received(self):
+        # the company has the item back (after the delivery man brings it, or the buyer drops it off):
+        # it goes straight back on sale. All or nothing.
+        if self.status not in ("arranging", "collected"):
+            raise ValidationError("return is not waiting to be received")
+        with transaction.atomic():
+            self.status = "received"
+            if self.collected_at is None:
+                self.collected_at = timezone.now()
+            self.save(update_fields=["status", "collected_at"])
+            self.order.product.consignment.relist_after_return()
 
 
 class WarrantyClaim(models.Model):

@@ -1062,6 +1062,36 @@ button:disabled:hover {
     box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
+/* The same strip for a seller's item on My Products. The template marks each step is-done (reached) or
+   is-current (the one it is on now), so it also works with five steps. */
+.order-steps--item {
+    max-width: 520px;
+}
+
+.order-steps li.is-done {
+    color: var(--text);
+}
+
+.order-steps li.is-done::before,
+.order-steps li.is-done::after {
+    background: var(--brand);
+}
+
+.order-steps li.is-current {
+    font-weight: bold;
+    color: var(--brand-dark);
+}
+
+.order-steps li.is-current::before {
+    box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+/* What happens next, under the strip */
+.my-product__next {
+    margin: 0.75rem 0 0.25rem;
+    font-weight: bold;
+}
+
 /* -- Forms (drawn by {{ form.as_p }}) -- */
 .content label {
     display: block;
