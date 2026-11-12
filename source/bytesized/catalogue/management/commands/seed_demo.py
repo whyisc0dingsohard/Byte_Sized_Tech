@@ -35,8 +35,8 @@ WHAT IS STILL MISSING (not built yet, so not demoed):
     sets it directly
   * Consignment.apply_inspection(): the inspect view still does this inline
   * product detail page, search, filters and sort on the catalogue
-  * recommendations (ml/recommender.py), BrowsingEvent, and the real price model
-    (predict_price is a stub that only uses the condition answers)
+  * retraining the recommendation model on real browsing events (the staff Retrain
+    button is shown but pending)
   * staff pages for packing, shipping, delivery and support
   * what happens when a seller does not answer an expired listing within decision_days
     (and the storage fee for it)
@@ -56,7 +56,7 @@ from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
 from catalogue.forms import SLOT_STARTS
-from catalogue.models import Cart, Category, Order, Product, ReturnRequest, WarrantyClaim
+from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, WarrantyClaim
 from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
@@ -150,6 +150,13 @@ RETURNS = {
 }
 
 # Warranty claims on delivered orders. submitted / resolved: days after delivery.
+# Browsing history so the "Recommended for you" row shows for these customers.
+# Each looks at listed products in these categories over the last few days, favourite brands first.
+BROWSING = {
+    "jason": {"categories": ["CPU Cooler", "PC Case"], "brands": ["corsair"]},  # builds PCs, likes Corsair
+    "aisha": {"categories": ["Graphics Card", "Monitor"], "brands": ["msi"]},   # gamer
+}
+
 WARRANTY_CLAIMS = {
     # jason, delivered 30 days ago: a claim the seller rejected, with the reason shown to him
     "demo-047": {"fault": "hardware", "details": "The pump makes a loud grinding noise.", "submitted": 5,
@@ -174,6 +181,7 @@ class Command(BaseCommand):
         self.seed_carts(users)
         self.seed_returns()
         self.seed_warranty_claims()
+        self.seed_browsing(users)
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
         for status, label in Consignment.STATUS_CHOICES:
@@ -251,6 +259,28 @@ class Command(BaseCommand):
                 refunded_at=delivered + timedelta(days=refunded) if refunded else None,
             )
             self.stdout.write(f"created return: {serial}")
+
+    # ---- browsing (for recommendations) -------------------------------
+    def seed_browsing(self, users):
+        now = timezone.now()
+        for username, taste in BROWSING.items():
+            user = users[username]
+            if BrowsingEvent.objects.filter(user=user).exists():  # already seeded, or they have browsed themselves
+                continue
+            products = sorted(
+                Product.objects.filter(
+                    consignment__status="listed", consignment__category__name__in=taste["categories"],
+                ).exclude(consignment__seller=user).select_related("consignment__category"),
+                key=lambda product: product.consignment.brand not in taste["brands"],  # favourite brands first
+            )[:8]
+            for days_ago, product in enumerate(products):
+                BrowsingEvent.objects.create(
+                    user=user, product=product, event_type="view",
+                    category=product.consignment.category.name, brand=product.consignment.brand,
+                    price=product.price, discount_percent=product.discount_percent,
+                    created_at=now - timedelta(days=days_ago),
+                )
+            self.stdout.write(f"created browsing: {username} ({len(products)} views)")
 
     # ---- warranty claims -----------------------------------------------
     def seed_warranty_claims(self):
