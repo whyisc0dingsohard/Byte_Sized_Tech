@@ -3,6 +3,7 @@
 {% block title %}Inspect consignment {{ consignment.pk }}{% endblock %}
 
 {% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
     <h1>Inspect consignment {{ consignment.pk }}</h1>
 
     <h2>What the seller told us</h2>

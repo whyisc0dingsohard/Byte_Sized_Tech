@@ -3,6 +3,7 @@
 {% block title %}Update photos {{ consignment.pk }}{% endblock %}
 
 {% block content %}
+    <a class="back-link" href="{% url 'consignments:manage_photos' %}">&larr; All products</a>
     <h1>Update photos: {{ consignment.brand|upper }} {{ consignment.model_name }}</h1>
 
     <h2>Current photos</h2>
@@ -17,6 +18,5 @@
         {% csrf_token %}
         {{ form.as_p }}
         <button type="submit">Save photos</button>
-        <a class="btn btn--light" href="{% url 'consignments:manage_photos' %}">Back</a>
     </form>
 {% endblock %}

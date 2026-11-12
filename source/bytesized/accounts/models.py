@@ -3,18 +3,41 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 
-
+STAFF_ROLES = ("delivery", "inspector", "support", "manager")
 class User(AbstractUser):
     email = models.EmailField(unique=True)
     role = models.CharField(
-        max_length=8,
+        max_length=10,                       # "inspector" is 9 letters
         choices=[
             ("customer", "Customer"),
-            ("staff", "Staff"),
-            ("manager", "Manager")
+            ("delivery", "Delivery"),
+            ("inspector", "Inspector"),
+            ("support", "Support"),
+            ("manager", "Manager"),
         ],
         default="customer",
     )
+
+    @property
+    def is_staff_role(self):
+        return self.role in STAFF_ROLES  # any staff job, used to switch the sidebar to staff links
+
+    # what this staff member may do; the manager may do everything
+    @property
+    def can_deliver(self):
+        return self.role in ("delivery", "manager")
+
+    @property
+    def can_inspect(self):
+        return self.role in ("inspector", "manager")
+
+    @property
+    def can_support(self):
+        return self.role in ("support", "manager")
+
+    @property
+    def is_manager(self):
+        return self.role == "manager"
 
 
 class CustomerProfile(models.Model):
