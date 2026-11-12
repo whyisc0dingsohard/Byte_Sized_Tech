@@ -78,6 +78,10 @@
                            {% if view == 'consignments:manage_photos' or view == 'consignments:update_photos' %}class="active"{% endif %}>Product photos</a>
                         <a href="{% url 'consignments:payouts' %}"
                            {% if view == 'consignments:payouts' %}class="active"{% endif %}>Payouts</a>
+                        <a href="{% url 'consignments:business_rules' %}"
+                           {% if view == 'consignments:business_rules' %}class="active"{% endif %}>Business rules</a>
+                        <a href="{% url 'accounts:business_stats' %}"
+                           {% if view == 'accounts:business_stats' %}class="active"{% endif %}>Statistics</a>
                     {% endif %}
                     <a href="{% url 'catalogue:home' %}"
                        {% if view == 'catalogue:home' %}class="active"{% endif %}>View catalogue</a>

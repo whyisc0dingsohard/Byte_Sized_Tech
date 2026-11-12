@@ -219,3 +219,54 @@ class PhotoUpdateForm(forms.ModelForm):
         for image in self.cleaned_data["other_photos"]:
             InspectionPhoto.objects.create(inspection=inspection, image=image)
         return inspection
+
+
+class PricingSettingForm(forms.ModelForm): #the manager's business rules (one row, see PricingSetting.get)
+    commission_percent = forms.DecimalField(
+        label="Commission (%)", min_value=0, max_value=100, decimal_places=1,
+        help_text="Taken from each sale. Applies to new quotes; agreed quotes keep their rate.",
+    )
+    early_withdrawal_percent = forms.DecimalField(
+        label="Early withdrawal fee (%)", min_value=0, max_value=100, decimal_places=1,
+        help_text="Charged on the agreed price when a seller withdraws a listed item early.",
+    )
+
+    class Meta:
+        model = PricingSetting
+        fields = (
+            "listing_days",
+            "decision_days",
+            "storage_fee_per_week",
+            "return_days",
+            "warranty_days_a",
+            "warranty_days_b",
+            "warranty_days_c",
+        )
+        labels = {
+            "listing_days": "Listing period (days)",
+            "decision_days": "Days a seller has to decide on an expired listing",
+            "storage_fee_per_week": "Storage fee per week ($)",
+            "return_days": "Return window (days)",
+            "warranty_days_a": "Warranty for grade A (days)",
+            "warranty_days_b": "Warranty for grade B (days)",
+            "warranty_days_c": "Warranty for grade C (days)",
+        }
+        help_texts = {
+            "listing_days": "Applies to items listed from now on.",
+            "return_days": "Applies to new orders; existing orders keep the days saved at checkout.",
+            "warranty_days_a": "Applies to new orders; existing orders keep the days saved at checkout.",
+        }
+
+    field_order = ("commission_percent", "early_withdrawal_percent")  # the rates first, then the Meta fields
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["commission_percent"].initial = self.instance.commission_rate * 100 #stored as 0.15, shown as 15
+        self.fields["early_withdrawal_percent"].initial = self.instance.early_withdrawal_fee * 100
+
+    def save(self):
+        setting = super().save(commit=False)
+        setting.commission_rate = self.cleaned_data["commission_percent"] / 100
+        setting.early_withdrawal_fee = self.cleaned_data["early_withdrawal_percent"] / 100
+        setting.save()
+        return setting

@@ -168,10 +168,13 @@
                 <p class="empty-state">Not trained yet. Run <code>python ml/training/train_rec_model.py</code> from source/bytesized.</p>
             {% endif %}
         </div>
-        <p>
-            <button type="button" disabled>Retrain now</button>
-            <span class="history-note">Pending: retraining on new browsing data is not built yet</span>
-        </p>
+        <form method="post" action="{% url 'accounts:retrain_model' %}">
+            {% csrf_token %}
+            <p>
+                <button type="submit">Retrain now</button>
+                <span class="history-note">Uses the logged browsing events. Takes a few seconds. The new model is only kept if it scores at least as well on shoppers it has not seen.</span>
+            </p>
+        </form>
     </section>
     {% endif %}
 {% endblock %}

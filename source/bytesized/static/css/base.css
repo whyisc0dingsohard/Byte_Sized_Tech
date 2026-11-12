@@ -1597,3 +1597,17 @@ button:disabled:hover {
     padding: 0;
     list-style: none;
 }
+
+/* Small grey hint under a form field */
+.staff-form .helptext {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* Statistics tiles are not links, so they do not change on hover */
+div.staff-tile:hover {
+    border-color: var(--border);
+    background: var(--surface);
+}

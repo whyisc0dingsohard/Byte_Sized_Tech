@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Business statistics{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Business statistics</h1>
+
+    <section class="staff-section">
+        <h2>Sales</h2>
+        <div class="staff-tiles">
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.sales_count }}</span><span class="staff-tile__label">Items sold</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.revenue|floatformat:2 }}</span><span class="staff-tile__label">Sales value</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.commission|floatformat:2 }}</span><span class="staff-tile__label">Commission earned</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.paid_to_sellers|floatformat:2 }}</span><span class="staff-tile__label">Paid to sellers</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.payouts_due }}</span><span class="staff-tile__label">Payouts due</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.refunded_count }}</span><span class="staff-tile__label">Refunded orders (not counted)</span></div>
+        </div>
+    </section>
+
+    <section class="staff-section">
+        <h2>Stock</h2>
+        <div class="staff-tiles">
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.listed_count }}</span><span class="staff-tile__label">Items on sale</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.stock_value|floatformat:2 }}</span><span class="staff-tile__label">Stock value</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.avg_days_in_stock|default:"-" }}</span><span class="staff-tile__label">Average days on sale so far</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.avg_days_to_sell|default:"-" }}</span><span class="staff-tile__label">Average days to sell</span></div>
+        </div>
+    </section>
+
+    <section class="staff-section">
+        <h2>Recommendations</h2>
+        <div class="staff-tiles">
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.rec_clicks }}</span><span class="staff-tile__label">Clicks on "Recommended for you"</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{% if stats.rec_click_share is not None %}{{ stats.rec_click_share }}%{% else %}-{% endif %}</span><span class="staff-tile__label">Of product views came from a recommendation</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.bought_after_rec }}</span><span class="staff-tile__label">Bought after clicking a recommendation</span></div>
+        </div>
+    </section>
+
+    <section class="staff-section">
+        <h2>Consignments by stage</h2>
+        <div class="staff-card">
+            <table>
+                <thead><tr><th>Stage</th><th>Items</th></tr></thead>
+                <tbody>
+                    {% for label, count in pipeline %}
+                        <tr><td>{{ label }}</td><td>{{ count }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endblock %}

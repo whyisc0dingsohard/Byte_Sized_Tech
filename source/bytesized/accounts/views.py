@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -6,13 +7,15 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LogoutView
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
 from .forms import CustomerProfileForm, CustomerSignUpForm
 from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
 from catalogue.models import BrowsingEvent, Order, ReturnRequest, WarrantyClaim
 from ml.recommender import model_info
-from .decorators import staff_required
+from ml.retrain import retrain
+from .decorators import manager_required, staff_required
 
 
 def customer_signup(request):
@@ -124,3 +127,69 @@ def staff_home(request):
                   "accounts/staff_home.html",
                   {"to_receive": to_receive, "to_inspect": to_inspect, "to_return": to_return, "counts": counts,
                    "rec_model": rec_model, "events_logged": BrowsingEvent.objects.count()})
+
+
+def _average(numbers):
+    return round(sum(numbers) / len(numbers), 1) if numbers else None #None shows as "-" when there is nothing to average
+
+
+@manager_required
+def business_stats(request):
+    # -- sales: an order counts as a sale unless the buyer was refunded (a return, or a warranty refund)
+    orders = list(Order.objects.select_related("product__consignment", "return_request", "warranty_claim"))
+    def refunded(order):
+        claim = getattr(order, "warranty_claim", None)
+        return_request = getattr(order, "return_request", None)
+        return (return_request is not None and return_request.status == "paid") or (claim is not None and claim.outcome == "refund")
+    sales = [order for order in orders if not refunded(order)]
+    sold_consignments = [order.product.consignment for order in sales]
+
+    # -- stock: items on sale right now
+    listed = list(Consignment.objects.filter(status="listed").select_related("product"))
+
+    # -- recommendations: which bought items were opened from "Recommended for you" first
+    rec_clicks = BrowsingEvent.objects.filter(event_type="rec_click")
+    clicked = set(rec_clicks.values_list("user_id", "product_id"))
+    bought_after_click = BrowsingEvent.objects.filter(event_type="purchase").values_list("user_id", "product_id")
+    views = BrowsingEvent.objects.filter(event_type="view").count()
+
+    stats = {
+        "sales_count": len(sales),
+        "refunded_count": len(orders) - len(sales),
+        "revenue": sum((c.agreed_price for c in sold_consignments), Decimal("0")),
+        "commission": sum((c.commission_amount for c in sold_consignments), Decimal("0")),
+        "paid_to_sellers": sum((c.seller_payout for c in Consignment.objects.filter(status="paid")), Decimal("0")),
+        "payouts_due": len(Consignment.ready_for_payout()),
+        "listed_count": len(listed),
+        "stock_value": sum((c.agreed_price for c in listed), Decimal("0")),
+        "avg_days_in_stock": _average([c.product.days_listed for c in listed]),
+        "avg_days_to_sell": _average([ #skips orders dated before their listing (only happens in seeded demo data)
+            (order.order_at - order.product.listed_at).days for order in sales if order.order_at >= order.product.listed_at
+        ]),
+        "rec_clicks": rec_clicks.count(),
+        "views": views,
+        "rec_click_share": round(rec_clicks.count() * 100 / (views + rec_clicks.count())) if views + rec_clicks.count() else None,
+        "bought_after_rec": sum(1 for pair in bought_after_click if pair in clicked),
+    }
+    # how many consignments are at each stage, in the order of the flow
+    pipeline = [
+        (label, Consignment.objects.filter(status=value).count())
+        for value, label in Consignment.STATUS_CHOICES
+    ]
+    return render(request, "accounts/business_stats.html", {"stats": stats, "pipeline": pipeline})
+
+
+@manager_required
+@require_POST
+def retrain_model(request):
+    try:
+        result = retrain()
+    except Exception as error:  # a failed retrain must not break staff home; the old model stays
+        messages.error(request, f"Retraining failed, the current model is kept ({error}).")
+        return redirect("accounts:staff_home")
+    scores = f"new {result['new_hit_rate']:.1%} vs current {result['old_hit_rate']:.1%}"
+    if result["kept"]:
+        messages.success(request, f"Model retrained with {result['real_events']} logged events ({scores}). The new model is now in use.")
+    else:
+        messages.info(request, f"New model scored worse ({scores}), so the current model is kept.")
+    return redirect("accounts:staff_home")

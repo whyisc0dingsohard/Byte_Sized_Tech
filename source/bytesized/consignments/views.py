@@ -11,7 +11,7 @@ from accounts.models import CustomerProfile
 from catalogue.models import Category
 from ml.predictor import predict_price
 
-from .forms import InspectionForm, PhotoUpdateForm, QuoteForm, RelistForm, SellForm
+from .forms import InspectionForm, PhotoUpdateForm, PricingSettingForm, QuoteForm, RelistForm, SellForm
 from .models import Consignment, PricingSetting
 
 @login_required
@@ -332,3 +332,13 @@ def mark_paid(request, pk):
     except ValidationError as error:
         messages.error(request, error.messages[0])
     return redirect("consignments:payouts")
+
+
+@manager_required
+def business_rules(request):
+    form = PricingSettingForm(request.POST or None, instance=PricingSetting.get())
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Business rules saved.")
+        return redirect("consignments:business_rules")
+    return render(request, "consignments/business_rules.html", {"form": form})
