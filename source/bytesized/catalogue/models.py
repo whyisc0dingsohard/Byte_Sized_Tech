@@ -144,12 +144,11 @@ class Order(models.Model):
         self.status = "packed"
         self.save(update_fields=["status"])
 
-    def mark_delivering(self, delivery_date_time):
+    def mark_delivering(self):
         if self.status != "packed":
             raise ValidationError("order is not on status packed")
         self.status = "delivering"
-        self.to_delivery_date_time = delivery_date_time
-        self.save(update_fields=["status", "to_delivery_date_time"])
+        self.save(update_fields=["status"])
 
     def mark_delivered(self):
         if self.status != "delivering":
