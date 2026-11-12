@@ -19,7 +19,7 @@ from consignments.models import Consignment, PricingSetting
 
 from ml.recommender import recommend_for, similar_to
 
-from .models import BrowsingEvent, Cart, Order, Product
+from .models import BrowsingEvent, Cart, Order, Product, Wishlist
 
 
 GRADES = ("A", "B", "C")
@@ -188,6 +188,7 @@ def product_detail(request, pk):
             "back_url": back_url,
             "return_days": setting.return_days, #the terms in force today, shown on the Warranty tab
             "warranty_days": setting.warranty_days_for(consignment.inspection.grade),
+            "in_wishlist": request.user.is_authenticated and Wishlist.objects.filter(user=request.user, products=product).exists(),
             "similar": similar_to(product, listed_products(), request.user), #picked by the ML model, empty if none
         },
     )
@@ -204,6 +205,59 @@ def cart(request):
         "catalogue/cart.html",
         {"cart": user_cart, "total": total},
     )
+
+
+@login_required
+def wishlist(request):
+    Consignment.expire_overdue_listings()
+    user_wishlist, _ = Wishlist.objects.get_or_create(user=request.user)
+    products = list(user_wishlist.products.select_related("consignment__category", "consignment__inspection"))
+    categories = sorted({product.consignment.category for product in products}, key=lambda category: category.name) #only categories with a saved item
+    category = request.GET.get("category", "")
+    if category.isdigit():
+        products = [product for product in products if product.consignment.category_id == int(category)]
+    return render(
+        request,
+        "catalogue/wishlist.html",
+        {"products": products, "categories": categories, "category": category},
+    )
+
+
+@login_required
+@require_POST
+def add_to_wishlist(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    if product.consignment.seller == request.user:
+        messages.error(request, "You cannot save your own product.")
+    else:
+        user_wishlist, _ = Wishlist.objects.get_or_create(user=request.user)
+        if user_wishlist.products.filter(pk=product.pk).exists():
+            messages.info(request, "Item is already in your wishlist.")
+        else:
+            user_wishlist.add_product(product)
+            messages.success(request, "Item added to your wishlist.")
+    return redirect_back(request)
+
+
+@login_required
+@require_POST
+def remove_from_wishlist(request, pk):
+    user_wishlist, _ = Wishlist.objects.get_or_create(user=request.user)
+    product = user_wishlist.products.filter(pk=pk).first()
+    if product is None:
+        messages.info(request, "Item was already removed from your wishlist.")
+    else:
+        user_wishlist.remove_product(product)
+        messages.success(request, "Item removed from your wishlist.")
+    return redirect_back(request)
+
+
+def redirect_back(request):
+    # stay on the page the user came from (the product page or the wishlist page)
+    back = request.META.get("HTTP_REFERER", "")
+    if back and url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}):
+        return redirect(back)
+    return redirect("catalogue:wishlist")
 
 
 def delivered_purchases(user):

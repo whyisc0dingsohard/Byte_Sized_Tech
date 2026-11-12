@@ -55,7 +55,7 @@ from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
 from catalogue.forms import SLOT_STARTS
-from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, WarrantyClaim
+from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, WarrantyClaim, Wishlist
 from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
@@ -187,6 +187,7 @@ class Command(BaseCommand):
             self.seed_item(index, item, users, commission)
 
         self.seed_carts(users)
+        self.seed_wishlists(users)
         self.seed_returns()
         self.seed_paid_dates()
         self.seed_warranty_claims()
@@ -283,6 +284,25 @@ class Command(BaseCommand):
             self.stdout.write(f"created return: {serial}")
 
     # ---- browsing (for recommendations) -------------------------------
+    def seed_wishlists(self, users):
+        # aisha has saved a few listed items from different categories
+        wishlist, _ = Wishlist.objects.get_or_create(user=users["aisha"])
+        if wishlist.products.exists():
+            return
+        products = (
+            Product.objects.filter(consignment__status="listed")
+            .exclude(consignment__seller=users["aisha"])
+            .select_related("consignment__category")
+            .order_by("consignment__category__name", "pk")
+        )
+        seen, picked = set(), []
+        for product in products:
+            if product.consignment.category_id not in seen:
+                seen.add(product.consignment.category_id)
+                picked.append(product)
+        wishlist.products.add(*picked[:4])
+        self.stdout.write(f"created wishlist: aisha ({len(picked[:4])} items)")
+
     def seed_browsing(self, users):
         now = timezone.now()
         for username, taste in BROWSING.items():

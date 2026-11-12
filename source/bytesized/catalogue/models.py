@@ -108,6 +108,25 @@ class Cart(models.Model):
         self.products.clear()
 
 
+class Wishlist(models.Model):
+    # works like the Cart: one per customer, holding the products they want to keep an eye on
+    user = models.OneToOneField(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="wishlist",
+    )
+    products = models.ManyToManyField(
+        Product,
+        blank=True,
+        related_name="wishlists",
+    )
+
+    def add_product(self, product):
+        self.products.add(product)
+
+    def remove_product(self, product):
+        self.products.remove(product)
+
 
 class Order(models.Model):
     DELIVERY_METHOD_CHOICES = [

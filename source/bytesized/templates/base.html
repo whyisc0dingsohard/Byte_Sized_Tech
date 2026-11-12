@@ -32,6 +32,7 @@
                         {% if user.is_staff_role %}
                             <a class="btn btn--ghost" href="{% url 'accounts:staff_home' %}">Staff home</a>
                         {% else %}
+                            <a class="btn btn--ghost" href="{% url 'catalogue:wishlist' %}" title="Wishlist" aria-label="Wishlist">&#9829;</a>
                             <a class="btn btn--ghost" href="{% url 'catalogue:cart' %}">Cart</a>
                             <a class="btn btn--ghost" href="{% url 'accounts:customer_profile' %}">Profile</a>
                         {% endif %}

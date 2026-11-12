@@ -74,7 +74,7 @@ class User(AbstractUser):
     def delete_account(self):
         """Remove this customer's personal details. The row stays, so their orders and payouts stay as anonymous
         records (orders and consignments point at it and cannot lose it). All or nothing."""
-        from catalogue.models import BrowsingEvent, Cart, Order
+        from catalogue.models import BrowsingEvent, Cart, Order, Wishlist
         from consignments.models import Consignment
 
         with transaction.atomic():
@@ -83,6 +83,7 @@ class User(AbstractUser):
             Order.objects.filter(buyer=self).update(delivery_address="", delivery_postal_code="")
             BrowsingEvent.objects.filter(user=self).delete()
             Cart.objects.filter(user=self).delete()
+            Wishlist.objects.filter(user=self).delete()
             CustomerProfile.objects.filter(user=self).delete()
 
             self.username = f"deleted-{self.pk}"

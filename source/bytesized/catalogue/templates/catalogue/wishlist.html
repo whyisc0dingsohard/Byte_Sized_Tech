@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Wishlist{% endblock %}
+
+{% block content %}
+    <h1>Wishlist</h1>
+
+    {% if categories %}
+        <nav class="history-tabs" aria-label="Filter by category">
+            <a href="{% url 'catalogue:wishlist' %}"{% if not category %} class="is-active" aria-current="page"{% endif %}>All</a>
+            {% for item in categories %}
+                <a href="{% url 'catalogue:wishlist' %}?category={{ item.pk }}"{% if category == item.pk|stringformat:"s" %} class="is-active" aria-current="page"{% endif %}>{{ item.name }}</a>
+            {% endfor %}
+        </nav>
+    {% endif %}
+
+    {% for product in products %}
+        <form method="post" action="{% url 'catalogue:add_to_cart' product.pk %}">
+            {% csrf_token %}
+            <article class="cart-item">
+                <a class="cart-item__photo" href="{% url 'catalogue:product_detail' product.pk %}">
+                    {% if product.main_photo %}
+                        <img class="cart-item__image" src="{{ product.main_photo.url }}" width="100" height="100" alt="">
+                    {% endif %}
+                    {% if not product.is_available %}
+                        <span class="cart-item__sold">Item no longer available</span>
+                    {% endif %}
+                </a>
+                <div class="cart-item__info">
+                    <p class="cart-item__brand">{{ product.consignment.brand|upper }} &middot; {{ product.consignment.category.name }}</p>
+                    <a class="cart-item__title" href="{% url 'catalogue:product_detail' product.pk %}">
+                        {{ product.consignment.model_name }}
+                    </a>
+                    <p class="cart-item__price">
+                        ${{ product.price|floatformat:2 }}
+                        {% if product.discount_percent %}<span class="product-discount">{{ product.discount_percent }}% off</span>{% endif %}
+                    </p>
+                </div>
+                {% if product.is_available %}
+                    <button type="submit">Add to cart</button>
+                    <button type="submit" name="buy_now" value="1">Buy now</button>
+                {% endif %}
+                <button class="cart-item__remove" type="submit" formaction="{% url 'catalogue:remove_from_wishlist' product.pk %}">Remove</button>
+            </article>
+        </form>
+    {% empty %}
+        <p>{% if category %}No saved items in this category.{% else %}Your wishlist is empty. Tap the heart on a product to save it here.{% endif %}</p>
+    {% endfor %}
+{% endblock %}
