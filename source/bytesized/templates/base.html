@@ -118,26 +118,47 @@
                 <h3>Byte Sized Tech</h3>
                 <p>Certified pre-owned computer parts. Consign what you no longer need, and buy inspected parts from other members at a fair price.</p>
             </div>
-            <div>
-                <h3>Explore</h3>
-                <ul>
-                    <li><a href="{% url 'catalogue:home' %}">Catalogue</a></li>
-                    <li><a href="{% url 'consignments:my_product' %}">Sell your parts</a></li>
-                    <li><a href="{% url 'catalogue:orders' %}">Track an order</a></li>
-                </ul>
-            </div>
-            <div>
-                <h3>Account</h3>
-                <ul>
-                    {% if user.is_authenticated %}
-                        <li><a href="{% url 'accounts:customer_profile' %}">Profile</a></li>
-                    {% else %}
-                        <li><a href="{% url 'accounts:customer_login' %}">Log In</a></li>
-                        <li><a href="{% url 'accounts:customer_signup' %}">Register</a></li>
-                    {% endif %}
-                    <li><a href="{% url 'accounts:staff_login' %}">Staff login</a></li>
-                </ul>
-            </div>
+            {% if user.is_authenticated and user.is_staff_role %}
+                <div>
+                    <h3>Your work</h3>
+                    <ul>
+                        <li><a href="{% url 'accounts:staff_home' %}">Staff home</a></li>
+                        {% if user.can_deliver or user.can_inspect %}<li><a href="{% url 'catalogue:staff_orders' %}">Orders to fulfil</a></li>{% endif %}
+                        {% if user.can_deliver or user.can_support %}<li><a href="{% url 'catalogue:staff_returns' %}">Returns</a></li>{% endif %}
+                        {% if user.can_support %}<li><a href="{% url 'catalogue:staff_claims' %}">Warranty claims</a></li>{% endif %}
+                        {% if user.can_support %}<li><a href="{% url 'consignments:reminders' %}">Sellers to message</a></li>{% endif %}
+                    </ul>
+                </div>
+                <div>
+                    <h3>Signed in</h3>
+                    <ul>
+                        <li>{{ user.username }} ({{ user.get_role_display }})</li>
+                        {% if user.is_manager %}<li><a href="{% url 'accounts:business_stats' %}">Statistics</a></li>{% endif %}
+                        <li><a href="{% url 'catalogue:home' %}">View catalogue</a></li>
+                    </ul>
+                </div>
+            {% else %}
+                <div>
+                    <h3>Explore</h3>
+                    <ul>
+                        <li><a href="{% url 'catalogue:home' %}">Catalogue</a></li>
+                        <li><a href="{% url 'consignments:my_product' %}">Sell your parts</a></li>
+                        <li><a href="{% url 'catalogue:orders' %}">Track an order</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3>Account</h3>
+                    <ul>
+                        {% if user.is_authenticated %}
+                            <li><a href="{% url 'accounts:customer_profile' %}">Profile</a></li>
+                        {% else %}
+                            <li><a href="{% url 'accounts:customer_login' %}">Log In</a></li>
+                            <li><a href="{% url 'accounts:customer_signup' %}">Register</a></li>
+                        {% endif %}
+                        <li><a href="{% url 'accounts:staff_login' %}">Staff login</a></li>
+                    </ul>
+                </div>
+            {% endif %}
         </div>
         <div class="site-footer__bottom">
             &copy; {% now "Y" %} Byte Sized Tech. All rights reserved.
