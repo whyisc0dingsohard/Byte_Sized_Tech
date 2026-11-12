@@ -64,11 +64,11 @@ def staff_login(request):
 
 class CustomerLogoutView(LogoutView):
     def post(self, request):
-        was_staff = request.user.is_authenticated and request.user.is_staff_role  # check before logging out, the user is gone after
+        was_staff = request.user.is_authenticated and request.user.is_staff_role
         response = super().post(request)
         messages.success(request, "Logged out successfully.")
         if was_staff:
-            return redirect("accounts:staff_login")  # staff go back to the staff login, customers to the customer login
+            return redirect("accounts:staff_login")
         return response
 
 
@@ -107,7 +107,7 @@ def staff_home(request):
         status = "received"
     ).order_by("handover_day")
 
-    counts = { #waiting work for the tiles at the top of staff home
+    counts = {
         "orders_to_pack": Order.objects.filter(status="paid").count(),
         "orders_to_deliver": Order.objects.filter(status__in=["packed", "delivering"]).count(),
         "sellers_to_message": Consignment.needing_reminder().count(),
@@ -118,7 +118,7 @@ def staff_home(request):
         "payouts_due": len(Consignment.ready_for_payout()),
     }
 
-    rec_model = model_info() #summary of the recommendation model, or None if not trained yet
+    rec_model = model_info()
     if rec_model:
         rec_model["trained_at"] = datetime.fromisoformat(rec_model["trained_at"])
         rec_model["new_events"] = BrowsingEvent.objects.filter(created_at__gt=rec_model["trained_at"]).count()
@@ -130,12 +130,12 @@ def staff_home(request):
 
 
 def _average(numbers):
-    return round(sum(numbers) / len(numbers), 1) if numbers else None #None shows as "-" when there is nothing to average
+    return round(sum(numbers) / len(numbers), 1) if numbers else None 
 
 
 @manager_required
 def business_stats(request):
-    # -- sales: an order counts as a sale unless the buyer was refunded (a return, or a warranty refund)
+
     orders = list(Order.objects.select_related("product__consignment", "return_request", "warranty_claim"))
     def refunded(order):
         claim = getattr(order, "warranty_claim", None)
@@ -163,7 +163,7 @@ def business_stats(request):
         "listed_count": len(listed),
         "stock_value": sum((c.agreed_price for c in listed), Decimal("0")),
         "avg_days_in_stock": _average([c.product.days_listed for c in listed]),
-        "avg_days_to_sell": _average([ #skips orders dated before their listing (only happens in seeded demo data)
+        "avg_days_to_sell": _average([
             (order.order_at - order.product.listed_at).days for order in sales if order.order_at >= order.product.listed_at
         ]),
         "rec_clicks": rec_clicks.count(),
@@ -171,7 +171,7 @@ def business_stats(request):
         "rec_click_share": round(rec_clicks.count() * 100 / (views + rec_clicks.count())) if views + rec_clicks.count() else None,
         "bought_after_rec": sum(1 for pair in bought_after_click if pair in clicked),
     }
-    # how many consignments are at each stage, in the order of the flow
+
     pipeline = [
         (label, Consignment.objects.filter(status=value).count())
         for value, label in Consignment.STATUS_CHOICES
