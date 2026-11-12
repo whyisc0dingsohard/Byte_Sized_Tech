@@ -18,17 +18,23 @@
                 <p>Consign with ease. Earn more on every part.</p>
             </div>
 
+            {% if not user.is_staff_role %}  {# staff use their own pages, not the shop search #}
             <form class="header-search" method="get" action="{% url 'catalogue:search' %}" data-suggest-url="{% url 'catalogue:search_suggestions' %}">
                 <input type="search" name="query" placeholder="Search products" autocomplete="off" aria-label="Search products" value="{{ request.GET.query }}">
                 <button type="submit" aria-label="Search">Search</button>
                 <div class="header-search__dropdown" hidden></div>
             </form>
+            {% endif %}
 
             <div class="header-right">
                 <div class="header-actions">
                     {% if user.is_authenticated %}
-                        <a class="btn btn--ghost" href="{% url 'catalogue:cart' %}">Cart</a>
-                        <a class="btn btn--ghost" href="{% url 'accounts:customer_profile' %}">Profile</a>
+                        {% if user.is_staff_role %}
+                            <a class="btn btn--ghost" href="{% url 'accounts:staff_home' %}">Staff home</a>
+                        {% else %}
+                            <a class="btn btn--ghost" href="{% url 'catalogue:cart' %}">Cart</a>
+                            <a class="btn btn--ghost" href="{% url 'accounts:customer_profile' %}">Profile</a>
+                        {% endif %}
                         <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
                             {% csrf_token %}
                             <button type="submit" class="btn btn--ghost">Log out</button>
@@ -47,14 +53,35 @@
 
     <div class="layout">
         <nav class="sidebar" aria-label="Main navigation">
-            <a href="{% url 'catalogue:home' %}"
-               {% if request.resolver_match.view_name == 'catalogue:home' %}class="active"{% endif %}>Catalogue</a>
-            <a href="{% url 'catalogue:orders' %}"
-               {% if request.resolver_match.view_name == 'catalogue:orders' %}class="active"{% endif %}>My Orders</a>
-            <a href="{% url 'consignments:my_product' %}"
-               {% if request.resolver_match.app_name == 'consignments' %}class="active"{% endif %}>My Products</a>
-            <a href="{% url 'catalogue:history' %}"
-               {% if 'history' in request.resolver_match.view_name %}class="active"{% endif %}>View History</a>
+            {% if user.is_authenticated and user.is_staff_role %}
+                {% with view=request.resolver_match.view_name %}
+                    <a href="{% url 'accounts:staff_home' %}"
+                       {% if view == 'accounts:staff_home' or view == 'consignments:inspect' %}class="active"{% endif %}>Staff home</a>
+                    {% if user.can_deliver or user.can_inspect %}
+                        <a href="{% url 'catalogue:staff_orders' %}"
+                           {% if view == 'catalogue:staff_orders' %}class="active"{% endif %}>Orders to fulfil</a>
+                    {% endif %}
+                    {% if user.can_support %}
+                        <a href="{% url 'consignments:reminders' %}"
+                           {% if view == 'consignments:reminders' %}class="active"{% endif %}>Sellers to message</a>
+                    {% endif %}
+                    {% if user.is_manager %}
+                        <a href="{% url 'consignments:manage_photos' %}"
+                           {% if view == 'consignments:manage_photos' or view == 'consignments:update_photos' %}class="active"{% endif %}>Product photos</a>
+                    {% endif %}
+                    <a href="{% url 'catalogue:home' %}"
+                       {% if view == 'catalogue:home' %}class="active"{% endif %}>View catalogue</a>
+                {% endwith %}
+            {% else %}
+                <a href="{% url 'catalogue:home' %}"
+                   {% if request.resolver_match.view_name == 'catalogue:home' %}class="active"{% endif %}>Catalogue</a>
+                <a href="{% url 'catalogue:orders' %}"
+                   {% if request.resolver_match.view_name == 'catalogue:orders' %}class="active"{% endif %}>My Orders</a>
+                <a href="{% url 'consignments:my_product' %}"
+                   {% if request.resolver_match.app_name == 'consignments' %}class="active"{% endif %}>My Products</a>
+                <a href="{% url 'catalogue:history' %}"
+                   {% if 'history' in request.resolver_match.view_name %}class="active"{% endif %}>View History</a>
+            {% endif %}
         </nav>
 
         <main class="content">
@@ -106,6 +133,7 @@
         // Header search: after each pause in typing, ask the server for the 3 best matches and list them under the bar
         (function () {
             var form = document.querySelector(".header-search");
+            if (!form) return; // no search bar on staff pages
             var input = form.querySelector("input");
             var box = form.querySelector(".header-search__dropdown");
             var timer;

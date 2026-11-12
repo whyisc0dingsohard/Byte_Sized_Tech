@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
 from .forms import CustomerProfileForm, CustomerSignUpForm
-from .models import CustomerProfile
+from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
 from catalogue.models import BrowsingEvent
 from ml.recommender import model_info
@@ -48,7 +48,7 @@ def staff_login(request):
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
-            if user.role in ("staff", "manager"):
+            if user.role in STAFF_ROLES:
                 login(request, user)
                 messages.success(request, "Logged in successfully.")
                 return redirect("accounts:staff_home")
@@ -61,8 +61,11 @@ def staff_login(request):
 
 class CustomerLogoutView(LogoutView):
     def post(self, request):
+        was_staff = request.user.is_authenticated and request.user.is_staff_role  # check before logging out, the user is gone after
         response = super().post(request)
         messages.success(request, "Logged out successfully.")
+        if was_staff:
+            return redirect("accounts:staff_login")  # staff go back to the staff login, customers to the customer login
         return response
 
 

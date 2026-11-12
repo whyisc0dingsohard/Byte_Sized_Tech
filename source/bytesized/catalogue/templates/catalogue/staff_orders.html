@@ -3,6 +3,7 @@
 {% block title %}Orders{% endblock %}
 
 {% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
     <h1>Orders to fulfil</h1>
 
     <div class="staff-card">
@@ -35,12 +36,14 @@
                             <td>
                                 <form method="post" action="{% url 'catalogue:update_order' order.pk %}">
                                     {% csrf_token %}
-                                    {% if order.status == "paid" %}
+                                    {% if order.status == "paid" and user.can_inspect %}
                                         <button type="submit" name="action" value="pack">Mark packed</button>
-                                    {% elif order.status == "packed" %}
+                                    {% elif order.status == "packed" and user.can_deliver %}
                                         <button type="submit" name="action" value="deliver">Mark delivering</button>
-                                    {% elif order.status == "delivering" %}
+                                    {% elif order.status == "delivering" and user.can_deliver %}
                                         <button type="submit" name="action" value="complete">Mark delivered</button>
+                                    {% else %}
+                                        <span class="muted">Waiting for {% if order.status == "paid" %}packing{% else %}delivery{% endif %}</span>
                                     {% endif %}
                                 </form>
                             </td>

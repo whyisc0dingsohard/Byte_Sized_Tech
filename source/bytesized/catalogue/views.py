@@ -13,8 +13,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
-from accounts.decorators import staff_required
-
+from accounts.decorators import role_required
 from .forms import CheckoutForm, ReturnRequestForm, WarrantyClaimForm
 from consignments.models import Consignment, PricingSetting
 
@@ -423,7 +422,7 @@ def checkout_pay(request):
         },
     )
 
-@staff_required
+@role_required("inspector", "delivery")
 def staff_orders(request):
     orders = (
         Order.objects.exclude(status="delivered")
@@ -433,11 +432,15 @@ def staff_orders(request):
     return render(request, "catalogue/staff_orders.html", {"orders": orders})
 
 
-@staff_required
+@role_required("inspector", "delivery")
 @require_POST
 def update_order(request, pk):
     order = get_object_or_404(Order, pk=pk)
     action = request.POST.get("action")
+    action_roles = {"pack": "inspector", "deliver": "delivery", "complete": "delivery"}  # who may press each button
+    if request.user.role != "manager" and request.user.role != action_roles.get(action):
+        messages.error(request, "Your role can't do that step.")
+        return redirect("catalogue:staff_orders")
     try:
         if action == "pack":
             order.mark_packed()

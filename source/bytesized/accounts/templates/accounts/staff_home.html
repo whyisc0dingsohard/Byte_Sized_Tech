@@ -6,13 +6,18 @@
     <h1>Staff home</h1>
 
     <div class="staff-links">
+        {% if user.can_deliver or user.can_inspect %}
         <a class="btn btn--light" href="{% url 'catalogue:staff_orders' %}">Orders to fulfil</a>
+        {% endif %}
+        {% if user.can_support %}
         <a class="btn btn--light" href="{% url 'consignments:reminders' %}">Sellers to message</a>
-        {% if user.role == "manager" %}
+        {% endif %}
+        {% if user.is_manager %}
             <a class="btn btn--light" href="{% url 'consignments:manage_photos' %}">Update product photos</a>
         {% endif %}
     </div>
 
+    {% if user.can_deliver %}
     <section class="staff-section">
         <h2>Waiting for handover <span class="count">{{ to_receive|length }}</span></h2>
         <div class="staff-card">
@@ -44,7 +49,9 @@
             {% endif %}
         </div>
     </section>
+    {% endif %}
 
+    {% if user.can_inspect %}
     <section class="staff-section">
         <h2>Waiting for inspection <span class="count">{{ to_inspect|length }}</span></h2>
         <div class="staff-card">
@@ -71,7 +78,9 @@
             {% endif %}
         </div>
     </section>
+    {% endif %}
 
+    {% if user.can_deliver %}
     <section class="staff-section">
         <h2>Waiting for retrieval in store <span class="count">{{ to_return|length }}</span></h2>
         <div class="staff-card">
@@ -103,7 +112,9 @@
             {% endif %}
         </div>
     </section>
+    {% endif %}
 
+    {% if user.is_manager %}
     <section class="staff-section">
         <h2>Recommendation model</h2>
         <p class="muted">Picks the products in each customer's "Recommended for you" row on the catalogue.</p>
@@ -127,4 +138,5 @@
             <span class="history-note">Pending: retraining on new browsing data is not built yet</span>
         </p>
     </section>
+    {% endif %}
 {% endblock %}

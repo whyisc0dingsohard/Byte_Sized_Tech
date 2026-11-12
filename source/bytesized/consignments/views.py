@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
-from accounts.decorators import staff_required, manager_required
+from accounts.decorators import manager_required, role_required
 from accounts.models import CustomerProfile
 from catalogue.models import Category
 from ml.predictor import predict_price
@@ -229,7 +229,7 @@ def withdraw(request, pk):
     )
 
 
-@staff_required
+@role_required("inspector")
 def inspect(request, pk):
     consignment = get_object_or_404(
         Consignment,
@@ -256,7 +256,8 @@ def inspect(request, pk):
         form = InspectionForm(consignment)
 
     return render(request, "consignments/inspect.html", {"consignment": consignment, "form": form})
-@staff_required
+
+@role_required("delivery")
 @require_POST
 def mark_received(request, pk):
     consignment = get_object_or_404(Consignment, pk=pk, status="agreed")
@@ -264,7 +265,7 @@ def mark_received(request, pk):
     messages.success(request, f"Consignment {consignment.pk} marked as received.")
     return redirect("accounts:staff_home")
 
-@staff_required
+@role_required("delivery")
 @require_POST
 def mark_returned(request, pk):
     consignment = get_object_or_404(Consignment, pk=pk, status="retrieve_in_store")
@@ -272,7 +273,7 @@ def mark_returned(request, pk):
     messages.success(request, f"Consignment {consignment.pk} marked as returned to owner.")
     return redirect("accounts:staff_home")
 
-@staff_required
+@role_required("support")
 def reminders(request):
     to_remind = (
         Consignment.objects
@@ -283,7 +284,7 @@ def reminders(request):
     )
     return render(request, "consignments/reminders.html", {"to_remind": to_remind})
 
-@staff_required
+@role_required("support")
 @require_POST
 def mark_reminded(request, pk):
     consignment = get_object_or_404(Consignment, pk=pk)

@@ -10,7 +10,8 @@ the seed copies them into each inspection. A product with no photos stops the se
 
 What this demo covers (current capabilities):
   * customers who can log in, sell, agree a quote and use My Products
-  * a staff login (role="staff") that opens the staff home and inspect pages
+  * one staff login per role (delivery, inspector, support, manager); each sees only
+    the staff pages for their job, and the manager sees all of them
   * 9 listed products on the catalogue (one expires soon), each with real photos
   * a revised-price notice waiting for jason, plus one accepted and one declined
     through the real accept_revised_price / retrieve_in_store methods
@@ -29,8 +30,6 @@ WHAT IS STILL MISSING (not built yet, so not demoed):
   * staff pages that move an order along (packed -> delivering -> delivered) and set
     its delivery date; the seeded order statuses are set directly
   * Payout to the seller (what the "paid" consignment status should mean)
-  * User.staff_role (manager, inspector, delivery, support): staff are only
-    identified by role == "staff"
   * a "receive" step: nothing in the app moves agreed -> received yet, the seed
     sets it directly
   * Consignment.apply_inspection(): the inspect view still does this inline
@@ -65,11 +64,17 @@ SEED_IMAGES_DIR = Path(settings.MEDIA_ROOT) / "products"
 IMAGE_SUFFIXES = (".webp", ".jpg", ".jpeg", ".png")
 
 # ---------------------------------------------------------------- customers
-# Staff are identified by role == "staff" only (User.staff_role does not exist yet).
+# One staff account per role (see STAFF_ROLES in accounts/models.py).
 # Log in at /staff/login/ (the staff login page).
 STAFF = [
-    {"username": "staff1", "email": "staff1@example.com", "password": "qwertyuiop1!",
-     "first_name": "Demo Staff"},
+    {"username": "delivery1", "email": "delivery1@example.com", "password": "qwertyuiop1!",
+     "first_name": "Demo Delivery", "role": "delivery"},
+    {"username": "inspector1", "email": "inspector1@example.com", "password": "qwertyuiop1!",
+     "first_name": "Demo Inspector", "role": "inspector"},
+    {"username": "support1", "email": "support1@example.com", "password": "qwertyuiop1!",
+     "first_name": "Demo Support", "role": "support"},
+    {"username": "manager1", "email": "manager1@example.com", "password": "qwertyuiop1!",
+     "first_name": "Demo Manager", "role": "manager"},
 ]
 
 # Carts that are filled in for the demo (serials of the items in each cart).
@@ -193,7 +198,7 @@ class Command(BaseCommand):
 
         self.stdout.write("Logins (username / password):")
         for data in STAFF:
-            self.stdout.write(f"  staff: {data['username']} / {data['password']}")
+            self.stdout.write(f"  {data['role']}: {data['username']} / {data['password']}")
         for data in CUSTOMERS:
             self.stdout.write(f"  customer: {data['username']} / {data['password']}")
 
@@ -226,7 +231,7 @@ class Command(BaseCommand):
                 continue
             User.objects.create_user(
                 username=data["username"], email=data["email"], password=data["password"],
-                first_name=data["first_name"], role="staff",
+                first_name=data["first_name"], role=data["role"],
             )
             self.stdout.write(f"created staff: {data['username']}")
 
