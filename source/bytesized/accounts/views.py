@@ -1,13 +1,13 @@
 from datetime import datetime
 
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LogoutView
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
-from .forms import CustomerProfileForm, CustomerSignUpForm
+from .forms import CloseAccountForm, CustomerProfileForm, CustomerSignUpForm
 from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
 from catalogue.models import BrowsingEvent
@@ -91,6 +91,27 @@ def customer_profile(request):
         "accounts/customer_profile.html",
         {"form": form},
     )
+
+@login_required
+def close_account(request):
+    if request.user.role != "customer":
+        messages.error(request, "Only customers can delete their account here.")
+        return redirect("accounts:home")
+
+    open_items = request.user.open_items() #orders, products or payouts still in progress
+    form = CloseAccountForm(request.POST or None, user=request.user)
+
+    if request.method == "POST":
+        if open_items:
+            messages.error(request, "You cannot delete your account while something is still open.")
+        elif form.is_valid():
+            request.user.delete_account()
+            logout(request)
+            messages.success(request, "Your account and personal details have been deleted.")
+            return redirect("catalogue:home")
+
+    return render(request, "accounts/close_account.html", {"form": form, "open_items": open_items})
+
 
 @staff_required
 def staff_home(request):

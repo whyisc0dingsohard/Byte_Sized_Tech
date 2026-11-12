@@ -32,5 +32,11 @@
 
             <button type="submit">Update Profile</button>
         </form>
+
+        <section class="quote-card">
+            <h2 class="quote-card__title">Delete my account</h2>
+            <p class="relist-form__hint">Remove your personal details from the store. You'll be shown anything that still needs finishing first.</p>
+            <a class="btn button--danger" href="{% url 'accounts:close_account' %}">Delete my account</a>
+        </section>
     </div>
 {% endblock %}
