@@ -129,3 +129,12 @@ class CheckoutForm(forms.Form):
                     "Enter a 6-digit postal code.",
                 )
         return cleaned_data
+
+
+class ClaimOutcomeForm(forms.Form): #support staff's decision on a warranty claim
+    outcome = forms.ChoiceField(choices=WarrantyClaim.OUTCOME_CHOICES, widget=forms.RadioSelect)
+    response = forms.CharField(
+        label="Message to the buyer",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Shown to the buyer in Buy History, e.g. what was found and what happens next.",
+    )

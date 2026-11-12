@@ -18,6 +18,22 @@
                 <span class="staff-tile__label">Orders to deliver</span>
             </a>
         {% endif %}
+        {% if user.can_deliver %}
+            <a class="staff-tile" href="{% url 'catalogue:staff_returns' %}">
+                <span class="staff-tile__count">{{ counts.returns_to_collect }}</span>
+                <span class="staff-tile__label">Returns to collect</span>
+            </a>
+        {% endif %}
+        {% if user.can_support %}
+            <a class="staff-tile" href="{% url 'catalogue:staff_returns' %}">
+                <span class="staff-tile__count">{{ counts.refunds_to_pay }}</span>
+                <span class="staff-tile__label">Refunds to pay</span>
+            </a>
+            <a class="staff-tile" href="{% url 'catalogue:staff_claims' %}">
+                <span class="staff-tile__count">{{ counts.claims_to_review }}</span>
+                <span class="staff-tile__label">Warranty claims</span>
+            </a>
+        {% endif %}
         {% if user.can_support %}
             <a class="staff-tile" href="{% url 'consignments:reminders' %}">
                 <span class="staff-tile__count">{{ counts.sellers_to_message }}</span>

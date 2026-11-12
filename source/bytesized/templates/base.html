@@ -61,6 +61,14 @@
                         <a href="{% url 'catalogue:staff_orders' %}"
                            {% if view == 'catalogue:staff_orders' %}class="active"{% endif %}>Orders to fulfil</a>
                     {% endif %}
+                    {% if user.can_deliver or user.can_support %}
+                        <a href="{% url 'catalogue:staff_returns' %}"
+                           {% if view == 'catalogue:staff_returns' %}class="active"{% endif %}>Returns</a>
+                    {% endif %}
+                    {% if user.can_support %}
+                        <a href="{% url 'catalogue:staff_claims' %}"
+                           {% if view == 'catalogue:staff_claims' or view == 'catalogue:review_claim' %}class="active"{% endif %}>Warranty claims</a>
+                    {% endif %}
                     {% if user.can_support %}
                         <a href="{% url 'consignments:reminders' %}"
                            {% if view == 'consignments:reminders' %}class="active"{% endif %}>Sellers to message</a>

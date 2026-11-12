@@ -10,7 +10,7 @@ from django.shortcuts import redirect, render
 from .forms import CustomerProfileForm, CustomerSignUpForm
 from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
-from catalogue.models import BrowsingEvent, Order
+from catalogue.models import BrowsingEvent, Order, ReturnRequest, WarrantyClaim
 from ml.recommender import model_info
 from .decorators import staff_required
 
@@ -108,6 +108,9 @@ def staff_home(request):
         "orders_to_pack": Order.objects.filter(status="paid").count(),
         "orders_to_deliver": Order.objects.filter(status__in=["packed", "delivering"]).count(),
         "sellers_to_message": Consignment.needing_reminder().count(),
+        "returns_to_collect": ReturnRequest.objects.filter(status="arranging").count(),
+        "refunds_to_pay": ReturnRequest.objects.filter(status="collected").count(),
+        "claims_to_review": WarrantyClaim.objects.exclude(status="resolved").count(),
         "listed_products": Consignment.objects.filter(status="listed").count(),
     }
 

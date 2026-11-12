@@ -1582,3 +1582,18 @@ button:disabled:hover {
     color: var(--muted);
     font-size: 0.9rem;
 }
+
+/* Return statuses: waiting to collect, collected and waiting for the refund */
+.status--return-arranging { background: #fef3c7; color: #92400e; }
+.status--return-collected { background: var(--brand-soft); color: var(--brand-dark); }
+
+/* Warranty claim statuses */
+.status--claim-submitted    { background: #fef3c7; color: #92400e; }
+.status--claim-under_review { background: var(--brand-soft); color: var(--brand-dark); }
+
+/* Outcome choices on the review page, one per line */
+.staff-form ul {
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+}

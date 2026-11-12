@@ -14,12 +14,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from accounts.decorators import role_required
-from .forms import CheckoutForm, ReturnRequestForm, WarrantyClaimForm
+from .forms import CheckoutForm, ClaimOutcomeForm, ReturnRequestForm, WarrantyClaimForm
 from consignments.models import Consignment, PricingSetting
 
 from ml.recommender import recommend_for, similar_to
 
-from .models import BrowsingEvent, Cart, Order, Product
+from .models import BrowsingEvent, Cart, Order, Product, ReturnRequest, WarrantyClaim
 
 
 GRADES = ("A", "B", "C")
@@ -455,3 +455,74 @@ def update_order(request, pk):
     except ValidationError as error:
         messages.error(request, error.messages[0])
     return redirect("catalogue:staff_orders")
+
+
+@role_required("delivery", "support")
+def staff_returns(request):
+    returns = (
+        ReturnRequest.objects.exclude(status="paid") #refunded returns are finished
+        .select_related("order__product", "order__buyer")
+        .order_by(F("scheduled_return_date").asc(nulls_last=True), "requested_at") #soonest pickup first, drop-offs last
+    )
+    return render(request, "catalogue/staff_returns.html", {"returns": returns})
+
+
+@role_required("delivery", "support")
+@require_POST
+def update_return(request, pk):
+    return_request = get_object_or_404(ReturnRequest, pk=pk)
+    action = request.POST.get("action")
+    action_roles = {"collect": "delivery", "refund": "support"} # who may press each button
+    if request.user.role != "manager" and request.user.role != action_roles.get(action):
+        messages.error(request, "Your role can't do that step.")
+        return redirect("catalogue:staff_returns")
+    try:
+        if action == "collect":
+            return_request.mark_collected()
+            messages.success(request, f"Return for order {return_request.order.pk} marked collected.")
+        elif action == "refund":
+            return_request.mark_refunded()
+            messages.success(request, f"Return for order {return_request.order.pk} marked refunded.")
+        else:
+            messages.error(request, "Invalid return action.")
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    return redirect("catalogue:staff_returns")
+
+
+@role_required("support")
+def staff_claims(request):
+    claims = (
+        WarrantyClaim.objects.exclude(status="resolved")
+        .select_related("order__product__consignment__inspection", "order__buyer")
+        .order_by("submitted_at") #oldest claim first
+    )
+    return render(request, "catalogue/staff_claims.html", {"claims": claims})
+
+
+@role_required("support")
+@require_POST
+def start_claim_review(request, pk):
+    claim = get_object_or_404(WarrantyClaim, pk=pk)
+    try:
+        claim.start_review()
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return redirect("catalogue:staff_claims")
+    return redirect("catalogue:review_claim", pk=claim.pk)
+
+
+@role_required("support")
+def review_claim(request, pk):
+    claim = get_object_or_404(
+        WarrantyClaim.objects.select_related("order__product__consignment__inspection", "order__buyer"),
+        pk=pk,
+        status="under_review", #only claims that have been started
+    )
+    form = ClaimOutcomeForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        claim.resolve(form.cleaned_data["outcome"], form.cleaned_data["response"])
+        messages.success(request, f"Claim for order {claim.order.pk} resolved: {claim.get_outcome_display()}.")
+        return redirect("catalogue:staff_claims")
+    inspection = claim.order.product.consignment.inspection
+    return render(request, "catalogue/review_claim.html", {"claim": claim, "inspection": inspection, "form": form})

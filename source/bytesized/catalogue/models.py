@@ -225,6 +225,22 @@ class ReturnRequest(models.Model):
     collected_at = models.DateTimeField(null=True, blank=True) #the "returned on" date, set when collected
     refunded_at = models.DateTimeField(null=True, blank=True) #set when paid
 
+    def mark_collected(self):
+        # delivery staff picked it up from the buyer, or the buyer dropped it off at the store
+        if self.status != "arranging":
+            raise ValidationError("return is not waiting to be collected")
+        self.status = "collected"
+        self.collected_at = timezone.now()
+        self.save(update_fields=["status", "collected_at"])
+
+    def mark_refunded(self):
+        # support staff paid the buyer back, only once the item is back with us
+        if self.status != "collected":
+            raise ValidationError("return has not been collected yet")
+        self.status = "paid"
+        self.refunded_at = timezone.now()
+        self.save(update_fields=["status", "refunded_at"])
+
 
 class WarrantyClaim(models.Model):
     FAULT_CHOICES = [
@@ -257,6 +273,23 @@ class WarrantyClaim(models.Model):
     response = models.TextField(blank=True) #the short description of the outcome shown to the buyer
     submitted_at = models.DateTimeField(default=timezone.now)
     resolved_at = models.DateTimeField(null=True, blank=True)
+
+    def start_review(self):
+        # support staff picked up the claim, so the buyer sees "under review"
+        if self.status != "submitted":
+            raise ValidationError("claim is not waiting for review")
+        self.status = "under_review"
+        self.save(update_fields=["status"])
+
+    def resolve(self, outcome, response):
+        # support staff decided the outcome and wrote the message the buyer sees
+        if self.status != "under_review":
+            raise ValidationError("claim is not under review")
+        self.status = "resolved"
+        self.outcome = outcome
+        self.response = response
+        self.resolved_at = timezone.now()
+        self.save(update_fields=["status", "outcome", "response", "resolved_at"])
 
 
 class BrowsingEvent(models.Model):
