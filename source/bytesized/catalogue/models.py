@@ -257,3 +257,52 @@ class WarrantyClaim(models.Model):
     response = models.TextField(blank=True) #the short description of the outcome shown to the buyer
     submitted_at = models.DateTimeField(default=timezone.now)
     resolved_at = models.DateTimeField(null=True, blank=True)
+
+
+class BrowsingEvent(models.Model):
+    # One row each time a customer views, carts or buys a product. The recommendation
+    # model (ml/recommender.py) learns the customer's taste from these rows.
+    EVENT_CHOICES = [
+        ("view", "Viewed"),
+        ("rec_click", "Opened from Recommended for you"),
+        ("cart", "Added to cart"),
+        ("purchase", "Bought"),
+    ]
+
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE, #deleting an account deletes its browsing history
+        related_name="browsing_events",
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.SET_NULL, #keep the event when a sold product is removed
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    event_type = models.CharField(max_length=10, choices=EVENT_CHOICES)
+    # copies of the product's details at the time, since a product changes and sells but the event should not
+    category = models.CharField(max_length=100)
+    brand = models.CharField(max_length=50)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    discount_percent = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"] #newest first
+
+    @classmethod
+    def log(cls, user, product, event_type):
+        """Record what a logged-in customer did. Visitors and staff are not recorded."""
+        if not user.is_authenticated or user.role != "customer":
+            return
+        cls.objects.create(
+            user=user,
+            product=product,
+            event_type=event_type,
+            category=product.consignment.category.name,
+            brand=product.consignment.brand,
+            price=product.price,
+            discount_percent=product.discount_percent,
+        )
