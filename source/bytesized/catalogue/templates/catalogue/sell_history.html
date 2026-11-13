@@ -22,8 +22,8 @@
                     <p>Sold for ${{ consignment.agreed_price|floatformat:2 }}</p>
                     {% with state=consignment.payout_state order=consignment.product.order %}
                         {% if state == "returned" %}
-                            <p class="my-product__revised">Returned and relisted</p>
-                            <p class="history-note">The buyer returned this item within the return window, so no payout is due.</p>
+                            <p class="my-product__revised">Returned by the buyer</p>
+                            <p class="history-note">The buyer returned this item or was refunded, so no payout is due for this sale.</p>
                         {% else %}
                             <p>Commission ({% widthratio consignment.commission_rate 1 100 %}%): ${{ consignment.commission_amount|floatformat:2 }}</p>
                             <p class="my-product__agreed">You receive: ${{ consignment.seller_payout|floatformat:2 }}</p>

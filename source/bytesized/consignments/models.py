@@ -139,7 +139,6 @@ class Consignment(models.Model):
     received_at = models.DateTimeField(null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True) #when the manager paid the seller
     reminded_status = models.CharField(max_length=20, blank=True)
-    paid_at = models.DateTimeField(null=True, blank=True) #set when staff pay the seller out (status becomes "paid")
 
     def clean(self):
         condition_answers = self.condition_answers
@@ -251,24 +250,12 @@ class Consignment(models.Model):
     def seller_payout(self):
         return self.agreed_price - self.commission_amount
 
-    @property
-    def payout_state(self):
-        if self.status == "paid":
-            return "paid"
-        order = self.product.order
-        return_request = getattr(order, "return_request", None)
-        if return_request is not None and return_request.status == "paid":
-            return "returned"
-        if return_request is not None or order.status != "delivered" or timezone.now() < order.return_window_ends:
-            return "waiting"
-        return "ready"
-
     MAIN_STEPS = ["Agreed", "Received", "Listed", "Sold", "Paid"]
     RETURN_STEPS = ["Agreed", "Received", "Retrieve in store", "Returned"] #the seller took the item back
 
     @property
     def timeline(self):
-        # the steps for the strip on My Products, each {"name", "css"}. The last step reached is the current one.
+        # the steps for the strip on My Products, each {"name", "state_class"}. The last step reached is the current one.
         reached = {
             "agreed": 1, "received": 2, "revised_price": 2, "listed": 3, "expired": 3,
             "sold": 4, "paid": 5, "retrieve_in_store": 3, "returned": 4,
@@ -277,7 +264,7 @@ class Consignment(models.Model):
             return []
         steps = self.RETURN_STEPS if self.status in ("retrieve_in_store", "returned") else self.MAIN_STEPS
         return [
-            {"name": name, "css": "is-done is-current" if number == reached else "is-done" if number < reached else ""}
+            {"name": name, "state_class": "is-done is-current" if number == reached else "is-done" if number < reached else ""}
             for number, name in enumerate(steps, 1)
         ]
 
@@ -287,7 +274,7 @@ class Consignment(models.Model):
         if self.status == "sold":
             state = self.payout_state
             if state == "returned":
-                return "The buyer returned this item. It has been relisted, and no payout is due."
+                return "The buyer returned this item or was refunded, so no payout is due for this sale."
             if state == "ready":
                 return "Sold. Your payout is ready and will be paid soon."
             end = self.product.order.return_window_ends
@@ -365,6 +352,8 @@ class Consignment(models.Model):
         # "paid", "returned" (the buyer returned it or got a warranty refund), or None if not sold
         if self.status == "paid":
             return "paid"
+        if self.relisted_after_return: #the earlier sale was refunded, so nothing is owed for it
+            return "returned"
         if self.status != "sold":
             return None
         order = getattr(getattr(self, "product", None), "order", None)
@@ -380,7 +369,8 @@ class Consignment(models.Model):
         # sold items whose return window has closed and that were not returned or refunded
         sold = (
             cls.objects.filter(status="sold")
-            .select_related("seller__customer_profile", "product__order__return_request", "product__order__warranty_claim")
+            .select_related("seller__customer_profile", "product")
+            .prefetch_related("product__orders__return_request", "product__orders__warranty_claim") #a product can have several orders
             .order_by("pk")
         )
         return [consignment for consignment in sold if consignment.payout_state == "ready"]

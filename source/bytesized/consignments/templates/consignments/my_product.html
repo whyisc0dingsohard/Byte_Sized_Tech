@@ -21,7 +21,7 @@
                             {% if consignment.timeline %}
                                 <ol class="order-steps order-steps--item" aria-label="Stage: {{ consignment.get_status_display }}">
                                     {% for step in consignment.timeline %}
-                                        <li class="{{ step.css }}">{{ step.name }}</li>
+                                        <li class="{{ step.state_class }}">{{ step.name }}</li>
                                     {% endfor %}
                                 </ol>
                             {% endif %}
