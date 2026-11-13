@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Customers{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Customers</h1>
+
+    <form class="customer-search" method="get">
+        <input type="search" name="query" value="{{ query }}" placeholder="Search by username, name, email or phone" aria-label="Search customers">
+        <button type="submit">Search</button>
+        {% if query %}<a class="btn btn--light" href="{% url 'accounts:customers' %}">Clear</a>{% endif %}
+    </form>
+
+    <div class="staff-card">
+        {% if customers %}
+            <table>
+                <thead>
+                    <tr><th>Username</th><th>Email</th><th>Phone</th><th>Orders</th><th>Items consigned</th><th>Account</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for customer in customers %}
+                        <tr>
+                            <td>{{ customer.username }}</td>
+                            <td>{{ customer.email }}</td>
+                            <td>{{ customer.customer_profile.phone_number|default:"-" }}</td>
+                            <td>{{ customer.order_count }}</td>
+                            <td>{{ customer.consignment_count }}</td>
+                            <td>{% if customer.is_active %}<span class="status status--delivering">Active</span>{% else %}<span class="status status--expired">Can't log in</span>{% endif %}</td>
+                            <td><a class="btn" href="{% url 'accounts:customer_detail' customer.pk %}">View</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">{% if query %}No customers match "{{ query }}".{% else %}No customers yet.{% endif %}</p>
+        {% endif %}
+    </div>
+{% endblock %}

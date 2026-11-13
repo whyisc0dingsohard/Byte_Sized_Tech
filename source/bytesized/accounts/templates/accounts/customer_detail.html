@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Customer {{ customer.username }}{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:customers' %}">&larr; Customers</a>
+    <h1>{{ customer.username }}</h1>
+
+    <dl class="staff-details">
+        <dt>Email</dt><dd>{{ customer.email|default:"-" }}</dd>
+        <dt>Joined</dt><dd>{{ customer.date_joined|date:"j M Y" }}</dd>
+        <dt>Phone</dt><dd>{{ profile.phone_number|default:"-" }}{% if profile.sms_reminders %} (SMS reminders on){% endif %}</dd>
+        <dt>Address</dt><dd>{{ profile.address_line|default:"-" }} {{ profile.postal_code }}</dd>
+        <dt>Payout method</dt><dd>{{ profile.get_payout_method_display|default:"-" }}{% if profile.payout_number %} ({{ profile.payout_number }}){% endif %}</dd>
+        <dt>Account</dt><dd>{% if customer.is_active %}Active{% else %}<strong>Can't log in</strong>{% endif %}</dd>
+    </dl>
+
+    {% if user.is_manager %}
+        <form method="post" action="{% url 'accounts:set_customer_active' customer.pk %}">
+            {% csrf_token %}
+            {% if customer.is_active %}
+                <input type="hidden" name="active" value="0">
+                <p><button type="submit" class="button--danger">Deactivate account</button> <span class="history-note">They can no longer log in. Their orders and items are kept.</span></p>
+            {% else %}
+                <input type="hidden" name="active" value="1">
+                <p><button type="submit">Reactivate account</button></p>
+            {% endif %}
+        </form>
+    {% endif %}
+
+    <section class="staff-section">
+        <h2>Orders <span class="count">{{ orders|length }}</span></h2>
+        <div class="staff-card">
+            {% if orders %}
+                <table>
+                    <thead><tr><th>Order</th><th>Product</th><th>Placed</th><th>Method</th><th>Status</th><th>After-sales</th></tr></thead>
+                    <tbody>
+                        {% for order in orders %}
+                            <tr>
+                                <td class="muted">{{ order.pk }}</td>
+                                <td>{{ order.product }}</td>
+                                <td>{{ order.order_at|date:"j M Y" }}</td>
+                                <td>{{ order.get_delivery_method_display }}</td>
+                                <td><span class="status status--{{ order.status }}">{{ order.get_status_display }}</span></td>
+                                <td>
+                                    {% if order.return_request %}Return: {{ order.return_request.get_status_display }}<br>{% endif %}
+                                    {% if order.warranty_claim %}Warranty: {{ order.warranty_claim.get_status_display }}{% if order.warranty_claim.outcome %} ({{ order.warranty_claim.get_outcome_display }}){% endif %}{% endif %}
+                                    {% if not order.return_request and not order.warranty_claim %}<span class="muted">-</span>{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty-state">No orders.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="staff-section">
+        <h2>Items consigned <span class="count">{{ consignments|length }}</span></h2>
+        <div class="staff-card">
+            {% if consignments %}
+                <table>
+                    <thead><tr><th>ID</th><th>Item</th><th>Category</th><th>Agreed price</th><th>Stage</th></tr></thead>
+                    <tbody>
+                        {% for consignment in consignments %}
+                            <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.category }}</td>
+                                <td>{% if consignment.agreed_price %}${{ consignment.agreed_price }}{% else %}<span class="muted">-</span>{% endif %}</td>
+                                <td><span class="status status--{{ consignment.status }}">{{ consignment.get_status_display }}</span></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty-state">No items consigned.</p>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

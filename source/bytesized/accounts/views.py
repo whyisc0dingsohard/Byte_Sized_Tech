@@ -6,18 +6,19 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LogoutView
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect, render
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import CustomerProfileForm, CustomerSignUpForm, DeleteAccountForm
-from .models import STAFF_ROLES, CustomerProfile
+from .models import STAFF_ROLES, CustomerProfile, User
 from consignments.models import Consignment
 from catalogue.models import BrowsingEvent, Order, ReturnRequest, WarrantyClaim
 from ml.predictor import price_model_info
 from ml.recommender import model_info
 from ml.retrain import retrain
-from .decorators import manager_required, staff_required
+from .decorators import manager_required, role_required, staff_required
 
 
 def customer_signup(request):
@@ -274,3 +275,47 @@ def retrain_model(request):
     else:
         messages.info(request, f"New model scored worse ({scores}), so the current model is kept.")
     return redirect("accounts:ml_models")
+
+
+@role_required("support")
+def customers(request):
+    # search customers by username, name, email or phone number
+    query = request.GET.get("query", "").strip()
+    found = User.objects.filter(role="customer").select_related("customer_profile")
+    if query:
+        found = found.filter(
+            Q(username__icontains=query) | Q(email__icontains=query) | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query) | Q(customer_profile__phone_number__icontains=query)
+        )
+    found = found.annotate(
+        order_count=Count("orders", distinct=True), consignment_count=Count("consignments", distinct=True),
+    ).order_by("username")
+    return render(request, "accounts/customers.html", {"customers": found, "query": query})
+
+
+@role_required("support")
+def customer_detail(request, pk):
+    customer = get_object_or_404(User.objects.select_related("customer_profile"), pk=pk, role="customer")
+    orders = (
+        Order.objects.filter(buyer=customer)
+        .select_related("product__consignment", "return_request", "warranty_claim")
+        .order_by("-order_at")
+    )
+    consignments = Consignment.objects.filter(seller=customer).select_related("category").order_by("-created_at")
+    return render(request, "accounts/customer_detail.html", {
+        "customer": customer,
+        "profile": getattr(customer, "customer_profile", None),
+        "orders": orders,
+        "consignments": consignments,
+    })
+
+
+@manager_required
+@require_POST
+def set_customer_active(request, pk):
+    # the manager can stop a customer logging in (for example after abuse) and allow it again
+    customer = get_object_or_404(User, pk=pk, role="customer")
+    customer.is_active = request.POST.get("active") == "1"
+    customer.save(update_fields=["is_active"])
+    messages.success(request, f"{customer.username} can {'now' if customer.is_active else 'no longer'} log in.")
+    return redirect("accounts:customer_detail", pk=customer.pk)
