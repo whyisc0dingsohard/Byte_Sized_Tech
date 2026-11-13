@@ -43,7 +43,7 @@
         <details class="faq__item">
             <summary>What happens if a buyer returns my part?</summary>
             <div class="faq__answer">
-                <p>If the buyer returns it within the return window, we put it back on sale once we receive it, and no payout is due for that sale.</p>
+                <p>If the buyer returns it within the return window, we put it back on sale once we have it back and the buyer is refunded. No payout is due for that sale.</p>
             </div>
         </details>
 
@@ -58,14 +58,14 @@
                         <dt>Grade {{ grade }}</dt><dd>{{ description }} <strong>{{ days }}-day warranty.</strong></dd>
                     {% endfor %}
                 </dl>
-                <p class="relist-form__hint">A part that does not pass inspection is not listed, and is returned to its seller.</p>
+                <p class="hint">A part that does not pass inspection is not listed, and is returned to its seller.</p>
             </div>
         </details>
 
         <details class="faq__item">
             <summary>Can I return a part?</summary>
             <div class="faq__answer">
-                <p>Yes, within {{ return_days }} day{{ return_days|pluralize }} of delivery, if the part does not match its listing (grade, specifications or photos). We collect it from you, or you can drop it off at the store, and then refund you.</p>
+                <p>Yes, within {{ return_days }} day{{ return_days|pluralize }} of delivery, for example if it is faulty, not as described, or you changed your mind. We collect it from you, or you can drop it off at the store, and then refund you.</p>
             </div>
         </details>
 

@@ -56,7 +56,7 @@
                     </form>
                     <form method="post" action="{% if in_wishlist %}{% url 'catalogue:remove_from_wishlist' product.pk %}{% else %}{% url 'catalogue:add_to_wishlist' product.pk %}{% endif %}">
                         {% csrf_token %}
-                        <button type="submit" class="wishlist-btn{% if in_wishlist %} is-saved{% endif %}" aria-label="{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}" title="{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}">&#9829;</button>
+                        <button type="submit" class="buy-row__wishlist{% if in_wishlist %} is-saved{% endif %}" aria-label="{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}" title="{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}">&#9829;</button>
                     </form>
                 </div>
             {% else %}

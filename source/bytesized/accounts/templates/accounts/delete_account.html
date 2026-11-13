@@ -22,7 +22,7 @@
                 <p>Your account can only be deleted once everything below is complete:</p>
                 {% for what, condition, names in open_items %}
                     <h3 class="quote-card__subtitle">{{ what }}</h3>
-                    <p class="relist-form__hint">{{ condition }}</p>
+                    <p class="hint">{{ condition }}</p>
                     <ul>
                         {% for name in names %}
                             <li>{{ name }}</li>

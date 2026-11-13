@@ -960,7 +960,8 @@ button:disabled:hover {
     max-width: 12rem;
 }
 
-.relist-form__hint {
+.relist-form__hint,
+.hint { /* small grey line explaining the thing above it */
     margin: 0.5rem 0;
     color: var(--muted);
     font-size: 0.9rem;
@@ -1645,7 +1646,7 @@ button:disabled:hover {
     margin-top: 0;
 }
 
-.wishlist-btn {
+.buy-row__wishlist {
     height: 100%;
     padding: 0.8rem 1rem;
     border: 2px solid var(--brand);
@@ -1656,7 +1657,7 @@ button:disabled:hover {
     cursor: pointer;
 }
 
-.wishlist-btn.is-saved {
+.buy-row__wishlist.is-saved {
     color: var(--danger); /* a filled red heart once it is saved */
 }
 

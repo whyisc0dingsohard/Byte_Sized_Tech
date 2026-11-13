@@ -13,7 +13,7 @@ class CustomerSignUpForm(UserCreationForm):
         fields = ("username", "email")
 
 
-class CloseAccountForm(forms.Form):
+class DeleteAccountForm(forms.Form):
     password = forms.CharField(widget=forms.PasswordInput, label="Your password")
     understand = forms.BooleanField(label="I understand my personal details will be deleted and this cannot be undone")
 

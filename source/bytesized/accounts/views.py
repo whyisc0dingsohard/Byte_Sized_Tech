@@ -10,7 +10,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import CloseAccountForm, CustomerProfileForm, CustomerSignUpForm
+from .forms import CustomerProfileForm, CustomerSignUpForm, DeleteAccountForm
 from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
 from catalogue.models import BrowsingEvent, Order, ReturnRequest, WarrantyClaim
@@ -98,13 +98,13 @@ def customer_profile(request):
     )
 
 @login_required
-def close_account(request):
+def delete_account(request):
     if request.user.role != "customer":
         messages.error(request, "Only customers can delete their account here.")
         return redirect("accounts:home")
 
     open_items = request.user.open_items() #orders, products or payouts still in progress
-    form = CloseAccountForm(request.POST or None, user=request.user)
+    form = DeleteAccountForm(request.POST or None, user=request.user)
 
     if request.method == "POST":
         if open_items:
@@ -115,7 +115,7 @@ def close_account(request):
             messages.success(request, "Your account and personal details have been deleted.")
             return redirect("catalogue:home")
 
-    return render(request, "accounts/close_account.html", {"form": form, "open_items": open_items})
+    return render(request, "accounts/delete_account.html", {"form": form, "open_items": open_items})
 
 
 @staff_required

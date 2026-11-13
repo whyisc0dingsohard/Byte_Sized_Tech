@@ -17,15 +17,15 @@
 
             <section class="quote-card quote-card--price">
                 <h2 class="quote-card__title">How you get paid</h2>
-                <p class="relist-form__hint">How you receive the money when your products sell.</p>
+                <p class="hint">How you receive the money when your products sell.</p>
                 {{ form.payout_method.as_field_group }}
                 {{ form.payout_number.as_field_group }}
-                <p class="relist-form__hint">Needed for PayNow or PayLah: the 8-digit mobile number linked to it.</p>
+                <p class="hint">Needed for PayNow or PayLah: the 8-digit mobile number linked to it.</p>
             </section>
 
             <section class="quote-card">
                 <h2 class="quote-card__title">Address</h2>
-                <p class="relist-form__hint">Used to fill in your delivery and pickup address for you.</p>
+                <p class="hint">Used to fill in your delivery and pickup address for you.</p>
                 {{ form.address_line.as_field_group }}
                 {{ form.postal_code.as_field_group }}
             </section>
@@ -35,8 +35,8 @@
 
         <section class="quote-card">
             <h2 class="quote-card__title">Delete my account</h2>
-            <p class="relist-form__hint">Remove your personal details from the store. You'll be shown anything that still needs finishing first.</p>
-            <a class="btn button--danger" href="{% url 'accounts:close_account' %}">Delete my account</a>
+            <p class="hint">Remove your personal details from the store. You'll be shown anything that still needs finishing first.</p>
+            <a class="btn button--danger" href="{% url 'accounts:delete_account' %}">Delete my account</a>
         </section>
     </div>
 {% endblock %}
