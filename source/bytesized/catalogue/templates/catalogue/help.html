@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Help{% endblock %}
+
+{% block content %}
+    <div class="centered-page faq">
+        <h1>Frequently Asked Questions</h1>
+
+        <h2 class="faq__group">Selling FAQs</h2>
+
+        <details class="faq__item">
+            <summary>How does selling my part work?</summary>
+            <div class="faq__answer">
+                <p>You do not need to find a buyer. You hand your computer part to us, and we sell it for you.</p>
+                <ol>
+                    <li><strong>Submit your part.</strong> Describe it, and you get an estimated price straight away.</li>
+                    <li><strong>Agree to the quote.</strong> Set your price, then hand the part over: drop it off, or we pick it up.</li>
+                    <li><strong>We inspect and grade it.</strong> If the grade lowers the price, you can accept the new price or take the part back.</li>
+                    <li><strong>It is listed for {{ listing_days }} days.</strong></li>
+                    <li><strong>It sells and you are paid.</strong> You receive the sale price less our commission, by the payout method in your Profile.</li>
+                </ol>
+            </div>
+        </details>
+
+        <details class="faq__item">
+            <summary>What does it cost to sell?</summary>
+            <div class="faq__answer">
+                <dl class="quote-list">
+                    <dt>Commission</dt><dd>{{ commission_percent|floatformat:"-2" }}% of the sale price, taken only when it sells</dd>
+                    <dt>Listing period</dt><dd>{{ listing_days }} days</dd>
+                    <dt>Early withdrawal fee</dt><dd>{{ penalty_percent|floatformat:"-2" }}% of your agreed price, if you take it off sale before it sells</dd>
+                </dl>
+            </div>
+        </details>
+
+        <details class="faq__item">
+            <summary>What happens if my part does not sell in {{ listing_days }} days?</summary>
+            <div class="faq__answer">
+                <p>The listing expires. You can then relist it at a lower price or retrieve it in store.</p>
+            </div>
+        </details>
+
+        <details class="faq__item">
+            <summary>What happens if a buyer returns my part?</summary>
+            <div class="faq__answer">
+                <p>If the buyer returns it within the return window, we put it back on sale once we have it back and the buyer is refunded. No payout is due for that sale.</p>
+            </div>
+        </details>
+
+        <h2 class="faq__group">Buying FAQs</h2>
+
+        <details class="faq__item">
+            <summary>What do the grades mean?</summary>
+            <div class="faq__answer">
+                <p>Every part is inspected before it is listed. The grade is its condition at inspection, and it sets how long the warranty lasts.</p>
+                <dl class="quote-list">
+                    {% for grade, days, description in grades %}
+                        <dt>Grade {{ grade }}</dt><dd>{{ description }} <strong>{{ days }}-day warranty.</strong></dd>
+                    {% endfor %}
+                </dl>
+                <p class="hint">A part that does not pass inspection is not listed, and is returned to its seller.</p>
+            </div>
+        </details>
+
+        <details class="faq__item">
+            <summary>Can I return a part?</summary>
+            <div class="faq__answer">
+                <p>Yes, within {{ return_days }} day{{ return_days|pluralize }} of delivery, for example if it is faulty, not as described, or you changed your mind. We collect it from you, or you can drop it off at the store, and then refund you.</p>
+            </div>
+        </details>
+
+        <details class="faq__item">
+            <summary>How long is the warranty, and what does it cover?</summary>
+            <div class="faq__answer">
+                <dl class="quote-list">
+                    {% for grade, days, description in grades %}
+                        <dt>Grade {{ grade }}</dt><dd>{{ days }} days from delivery</dd>
+                    {% endfor %}
+                </dl>
+                <h3 class="quote-card__subtitle">Covered</h3>
+                <ul>
+                    <li>Faults that were not present at inspection.</li>
+                    <li>You can make one warranty claim for each order. We reply with an outcome: repair, replacement, refund, or claim not accepted, with a short reason.</li>
+                </ul>
+                <h3 class="quote-card__subtitle">Not covered</h3>
+                <ul>
+                    <li>Physical damage, misuse, or changes made after delivery.</li>
+                </ul>
+            </div>
+        </details>
+
+        <details class="faq__item">
+            <summary>Can I return a part and also make a warranty claim?</summary>
+            <div class="faq__answer">
+                <p>No. A return and a warranty claim cannot both be made on the same order.</p>
+            </div>
+        </details>
+
+        <p><a href="{% url 'catalogue:home' %}">&larr; Back to the catalogue</a></p>
+    </div>
+{% endblock %}

@@ -55,7 +55,7 @@ from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
 from catalogue.forms import SLOT_STARTS
-from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, WarrantyClaim
+from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, WarrantyClaim, Wishlist
 from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
@@ -146,9 +146,12 @@ RETURNS = {
     # aisha, delivered 2 days ago: pickup at her address booked for 3 days from now (5 days after delivery), still arranging
     "demo-016": {"reason": "faulty", "details": "Side panel does not close properly.", "method": "pickup",
                  "requested": 1, "scheduled": 5, "collected": None, "refunded": None},
-    # jason, delivered 20 days ago: dropped off at the store and collected, refund not paid yet
+    # wei_ming bought jason's demo-049 3 days ago and returned it: collected, refund not paid yet
+    "demo-049": {"reason": "changed_mind", "details": "", "method": "dropoff",
+                 "requested": 1, "scheduled": None, "collected": 2, "refunded": None},
+    # jason, delivered 20 days ago: dropped off at the store and refunded, so it is relisted
     "demo-042": {"reason": "not_as_described", "details": "", "method": "dropoff",
-                 "requested": 2, "scheduled": None, "collected": 4, "refunded": None},
+                 "requested": 2, "scheduled": None, "collected": 4, "refunded": 5},
     # jason, delivered 200 days ago: picked up from his address and refunded
     "demo-043": {"reason": "changed_mind", "details": "", "method": "pickup",
                  "requested": 1, "scheduled": 3, "collected": 3, "refunded": 5},
@@ -184,7 +187,9 @@ class Command(BaseCommand):
             self.seed_item(index, item, users, commission)
 
         self.seed_carts(users)
+        self.seed_wishlists(users)
         self.seed_returns()
+        self.seed_paid_dates()
         self.seed_warranty_claims()
         self.seed_browsing(users)
 
@@ -243,6 +248,17 @@ class Command(BaseCommand):
             cart.products.add(*products)  # adding twice does nothing, so this is safe to re-run
             self.stdout.write(f"cart ready: {username} ({cart.products.count()} items)")
 
+    # ---- paid dates ----------------------------------------------------
+    def seed_paid_dates(self):
+        # a seller is paid once the return window has closed: give each paid consignment a paid date just after it
+        # (never in the future, for orders delivered only recently)
+        now = timezone.now()
+        for consignment in Consignment.objects.filter(status="paid", product__orders__completed_date_time__isnull=False):
+            order = consignment.product.order
+            paid_at = min(order.completed_date_time + timedelta(days=order.return_days + 1), now)
+            if consignment.paid_at is None or consignment.paid_at > now:
+                Consignment.objects.filter(pk=consignment.pk).update(paid_at=paid_at)
+
     # ---- returns -------------------------------------------------------
     def seed_returns(self):
         for serial, spec in RETURNS.items():
@@ -263,9 +279,30 @@ class Command(BaseCommand):
                 collected_at=delivered + timedelta(days=collected) if collected else None,
                 refunded_at=delivered + timedelta(days=refunded) if refunded else None,
             )
+            if refunded:  # refunded, so we have the item back, so it goes on sale again
+                order.product.consignment.relist_after_return()
             self.stdout.write(f"created return: {serial}")
 
     # ---- browsing (for recommendations) -------------------------------
+    def seed_wishlists(self, users):
+        # aisha has saved a few listed items from different categories
+        wishlist, _ = Wishlist.objects.get_or_create(user=users["aisha"])
+        if wishlist.products.exists():
+            return
+        products = (
+            Product.objects.filter(consignment__status="listed")
+            .exclude(consignment__seller=users["aisha"])
+            .select_related("consignment__category")
+            .order_by("consignment__category__name", "pk")
+        )
+        seen, picked = set(), []
+        for product in products:
+            if product.consignment.category_id not in seen:
+                seen.add(product.consignment.category_id)
+                picked.append(product)
+        wishlist.products.add(*picked[:4])
+        self.stdout.write(f"created wishlist: aisha ({len(picked[:4])} items)")
+
     def seed_browsing(self, users):
         now = timezone.now()
         for username, taste in BROWSING.items():

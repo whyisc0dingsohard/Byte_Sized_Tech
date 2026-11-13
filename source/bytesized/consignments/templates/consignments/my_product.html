@@ -18,6 +18,17 @@
                         {% endif %}
                         <div class="my-product__details">
                             <h3 class="my-product__name">{{ consignment.brand|upper }} {{ consignment.model_name }}</h3>
+                            {% if consignment.timeline %}
+                                <ol class="order-steps order-steps--item" aria-label="Stage: {{ consignment.get_status_display }}">
+                                    {% for step in consignment.timeline %}
+                                        <li class="{{ step.state_class }}">{{ step.name }}</li>
+                                    {% endfor %}
+                                </ol>
+                            {% endif %}
+                            <p class="my-product__next">{{ consignment.next_step }}</p>
+                            {% if consignment.relisted_after_return %}
+                                <p class="history-note">Relisted after the buyer returned it. No payout was due for that sale.</p>
+                            {% endif %}
                             <p>Previously estimated price: ${{ consignment.suggested_price|floatformat:2 }}</p>
 
                             {% if consignment.status == "revised_price" %}

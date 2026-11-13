@@ -37,6 +37,8 @@
                 <p>Condition grade: {{ consignment.inspection.grade }}</p>
             {% endif %}
 
+            <p><a href="{% url 'catalogue:help' %}">What do the grades and warranty mean?</a></p>
+
             {% if user.is_authenticated and user.is_staff_role %}
                 {% if not available %}
                     <p><strong>Sold or no longer listed, so it can't be edited.</strong></p>
@@ -46,11 +48,17 @@
             {% elif not available %}
                 <p><strong>This product is no longer available.</strong></p>
             {% elif user.is_authenticated %}
-                <form class="buy-buttons" method="post" action="{% url 'catalogue:add_to_cart' product.pk %}">
-                    {% csrf_token %}
-                    <button type="submit" class="buy-buttons__cart">Add to cart</button>
-                    <button type="submit" name="buy_now" value="1" class="buy-buttons__now">Buy now</button>
-                </form>
+                <div class="buy-row">
+                    <form class="buy-buttons" method="post" action="{% url 'catalogue:add_to_cart' product.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="buy-buttons__cart">Add to cart</button>
+                        <button type="submit" name="buy_now" value="1" class="buy-buttons__now">Buy now</button>
+                    </form>
+                    <form method="post" action="{% if in_wishlist %}{% url 'catalogue:remove_from_wishlist' product.pk %}{% else %}{% url 'catalogue:add_to_wishlist' product.pk %}{% endif %}">
+                        {% csrf_token %}
+                        <button type="submit" class="buy-row__wishlist{% if in_wishlist %} is-saved{% endif %}" aria-label="{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}" title="{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}">&#9829;</button>
+                    </form>
+                </div>
             {% else %}
                 <a href="{% url 'accounts:customer_login' %}">Log in to add to cart</a>
             {% endif %}

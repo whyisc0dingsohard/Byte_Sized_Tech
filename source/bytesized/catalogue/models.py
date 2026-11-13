@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 
@@ -40,6 +40,12 @@ class Product(models.Model):
 
     def __str__(self):
         return f"{self.consignment.brand} {self.consignment.model_name}"
+
+    @property
+    def order(self):
+        # the latest order for this product, or None (the one that matters: an earlier order was returned)
+        orders = list(self.orders.all()) #uses prefetched orders when the view asked for them
+        return max(orders, key=lambda order: order.order_at) if orders else None
 
     @property
     def price(self):
@@ -102,6 +108,26 @@ class Cart(models.Model):
         self.products.clear()
 
 
+class Wishlist(models.Model):
+    # works like the Cart: one per customer, holding the products they want to keep an eye on
+    user = models.OneToOneField(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="wishlist",
+    )
+    products = models.ManyToManyField(
+        Product,
+        blank=True,
+        related_name="wishlists",
+    )
+
+    def add_product(self, product):
+        self.products.add(product)
+
+    def remove_product(self, product):
+        self.products.remove(product)
+
+
 class Order(models.Model):
     DELIVERY_METHOD_CHOICES = [
         ("pickup", "Pickup"),
@@ -119,10 +145,10 @@ class Order(models.Model):
         on_delete=models.PROTECT,
         related_name="orders",
     )
-    product = models.OneToOneField(
+    product = models.ForeignKey( #a product can be sold again after a return, so it can have more than one order
         Product,
         on_delete=models.PROTECT,
-        related_name="order",
+        related_name="orders",
     )
     order_at = models.DateTimeField(default=timezone.now)
     delivery_method = models.CharField(
@@ -237,9 +263,12 @@ class ReturnRequest(models.Model):
         # support staff paid the buyer back, only once the item is back with us
         if self.status != "collected":
             raise ValidationError("return has not been collected yet")
-        self.status = "paid"
-        self.refunded_at = timezone.now()
-        self.save(update_fields=["status", "refunded_at"])
+        # the item is back with us and the buyer is paid, so the same listing goes on sale again. All or nothing.
+        with transaction.atomic():
+            self.status = "paid"
+            self.refunded_at = timezone.now()
+            self.save(update_fields=["status", "refunded_at"])
+            self.order.product.consignment.relist_after_return()
 
 
 class WarrantyClaim(models.Model):

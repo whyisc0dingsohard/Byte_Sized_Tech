@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Delete my account{% endblock %}
+
+{% block content %}
+    <div class="centered-page">
+        <h1>Delete my account</h1>
+
+        <section class="quote-card">
+            <h2 class="quote-card__title">What happens</h2>
+            <ul>
+                <li>Your name, email, profile, cart, browsing history and addresses are deleted.</li>
+                <li>You can no longer log in, and this cannot be undone.</li>
+                <li>Your past orders and payouts are kept as anonymous records, with no details that identify you.</li>
+                <li>Your email can then be used to sign up again as a new customer.</li>
+            </ul>
+        </section>
+
+        {% if open_items %}
+            <section class="quote-card">
+                <h2 class="quote-card__title">Not yet possible</h2>
+                <p>Your account can only be deleted once everything below is complete:</p>
+                {% for what, condition, names in open_items %}
+                    <h3 class="quote-card__subtitle">{{ what }}</h3>
+                    <p class="hint">{{ condition }}</p>
+                    <ul>
+                        {% for name in names %}
+                            <li>{{ name }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endfor %}
+                <p>
+                    <a href="{% url 'catalogue:orders' %}">My Orders</a> ·
+                    <a href="{% url 'consignments:my_product' %}">My Products</a>
+                </p>
+                <button type="button" disabled>Delete my account</button>
+            </section>
+        {% else %}
+            <section class="quote-card">
+                <h2 class="quote-card__title">Confirm</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.as_p }}
+                    <div class="relist-form__actions">
+                        <button type="submit" class="button--danger">Delete my account</button>
+                        <a href="{% url 'accounts:customer_profile' %}">Cancel</a>
+                    </div>
+                </form>
+            </section>
+        {% endif %}
+    </div>
+{% endblock %}

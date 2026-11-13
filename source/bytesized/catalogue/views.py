@@ -20,7 +20,7 @@ from consignments.models import Consignment, PricingSetting
 
 from ml.recommender import recommend_for, similar_to
 
-from .models import Banner, BrowsingEvent, Cart, Order, Product, ReturnRequest, WarrantyClaim
+from .models import Banner, BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, Wishlist, WarrantyClaim
 
 
 GRADES = ("A", "B", "C")
@@ -68,8 +68,11 @@ def search(request):
     min_price = request.GET.get("min_price", "")
     max_price = request.GET.get("max_price", "")
     sort = request.GET.get("sort", "newest")
+    category = request.GET.get("category", "")
 
     products = search_matches(query) #no words typed = every listed product
+    if category.isdigit():
+        products = products.filter(consignment__category_id=int(category)) #together with the words typed
     if grade in GRADES:
         products = products.filter(consignment__inspection__grade=grade)
     if parse_price(min_price) is not None:
@@ -86,6 +89,8 @@ def search(request):
             "products": products,
             "grades": GRADES,
             "grade": grade,
+            "menu_categories": Category.objects.order_by("name"), #the left menu and the Category dropdown
+            "category": category,
             "min_price": min_price,
             "max_price": max_price,
             "sort": sort,
@@ -129,7 +134,27 @@ def product_list(request):
     return render(
         request,
         "catalogue/home.html",
-        {"products": products, "sections": sections, "recommended": recommended, "banners": Banner.objects.all()},
+        {"products": products, "sections": sections, "recommended": recommended, "menu_categories": Category.objects.order_by("name"), "banners": Banner.objects.all()},
+    )
+
+
+def help_page(request):
+    # open to everyone, no login. Every number comes from the pricing settings, so the page stays correct if they change
+    setting = PricingSetting.get()
+    return render(
+        request,
+        "catalogue/help.html",
+        {
+            "commission_percent": setting.commission_rate * 100,
+            "penalty_percent": setting.early_withdrawal_fee * 100,
+            "listing_days": setting.listing_days,
+            "return_days": setting.return_days,
+            "grades": [
+                ("A", setting.warranty_days_a, "Excellent condition. Looks and works like new, with at most very light signs of use."),
+                ("B", setting.warranty_days_b, "Good condition. Works fully, with minor cosmetic wear such as small scratches or scuffs."),
+                ("C", setting.warranty_days_c, "Fair condition. Works, with clear cosmetic wear or signs of age. Priced lower to match."),
+            ],
+        },
     )
 
 
@@ -173,6 +198,7 @@ def product_detail(request, pk):
             "back_url": back_url,
             "return_days": setting.return_days, #the terms in force today, shown on the Warranty tab
             "warranty_days": setting.warranty_days_for(consignment.inspection.grade),
+            "in_wishlist": request.user.is_authenticated and Wishlist.objects.filter(user=request.user, products=product).exists(),
             "similar": similar_to(product, listed_products(), request.user), #picked by the ML model, empty if none
         },
     )
@@ -191,6 +217,59 @@ def cart(request):
     )
 
 
+@login_required
+def wishlist(request):
+    Consignment.expire_overdue_listings()
+    user_wishlist, _ = Wishlist.objects.get_or_create(user=request.user)
+    products = list(user_wishlist.products.select_related("consignment__category", "consignment__inspection"))
+    categories = sorted({product.consignment.category for product in products}, key=lambda category: category.name) #only categories with a saved item
+    category = request.GET.get("category", "")
+    if category.isdigit():
+        products = [product for product in products if product.consignment.category_id == int(category)]
+    return render(
+        request,
+        "catalogue/wishlist.html",
+        {"products": products, "categories": categories, "category": category},
+    )
+
+
+@login_required
+@require_POST
+def add_to_wishlist(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    if product.consignment.seller == request.user:
+        messages.error(request, "You cannot save your own product.")
+    else:
+        user_wishlist, _ = Wishlist.objects.get_or_create(user=request.user)
+        if user_wishlist.products.filter(pk=product.pk).exists():
+            messages.info(request, "Item is already in your wishlist.")
+        else:
+            user_wishlist.add_product(product)
+            messages.success(request, "Item added to your wishlist.")
+    return redirect_back(request)
+
+
+@login_required
+@require_POST
+def remove_from_wishlist(request, pk):
+    user_wishlist = Wishlist.objects.filter(user=request.user).first()
+    product = user_wishlist.products.filter(pk=pk).first() if user_wishlist else None
+    if product is None:
+        messages.info(request, "Item was already removed from your wishlist.")
+    else:
+        user_wishlist.remove_product(product)
+        messages.success(request, "Item removed from your wishlist.")
+    return redirect_back(request)
+
+
+def redirect_back(request):
+    # stay on the page the user came from (the product page or the wishlist page)
+    back = request.META.get("HTTP_REFERER", "")
+    if back and url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}):
+        return redirect(back)
+    return redirect("catalogue:wishlist")
+
+
 def delivered_purchases(user):
     return ( 
         Order.objects.filter(buyer=user, status="delivered")
@@ -200,11 +279,18 @@ def delivered_purchases(user):
 
 
 def completed_sales(user):
-    return ( 
-        Consignment.objects.filter(seller=user, status__in=("sold", "paid"))
-        .select_related("inspection", "product__order")
-        .order_by("-product__order__order_at")
+    # sold or paid items, plus items relisted after a buyer returned them (so the returned sale still shows)
+    consignments = (
+        Consignment.objects.filter(seller=user)
+        .filter(
+            Q(status__in=("sold", "paid"))
+            | Q(status="listed", product__orders__return_request__status="paid")
+        )
+        .select_related("inspection", "product")
+        .prefetch_related("product__orders__return_request")
+        .distinct()
     )
+    return sorted(consignments, key=lambda consignment: consignment.product.order.order_at, reverse=True) #latest sale first
 
 
 @login_required
@@ -220,6 +306,9 @@ def return_request(request, pk):
         return redirect("catalogue:history")
     if hasattr(order, "return_request"):
         messages.info(request, "You have already requested a return for this order.")
+        return redirect("catalogue:history")
+    if hasattr(order, "warranty_claim"):
+        messages.error(request, "A return cannot be requested on an order with a warranty claim.")
         return redirect("catalogue:history")
 
     form = ReturnRequestForm(request.POST or None, order=order)
@@ -564,7 +653,9 @@ def update_banner(request, pk):
 @require_POST
 def move_banner(request, pk, direction):
     banners = list(Banner.objects.all())
-    index = next(i for i, banner in enumerate(banners) if banner.pk == pk)
+    index = next((i for i, banner in enumerate(banners) if banner.pk == pk), None)
+    if index is None:  # the slide was already removed
+        return redirect("catalogue:staff_banners")
     other = index - 1 if direction == "up" else index + 1
     if 0 <= other < len(banners):  # swap with the slide before or after it
         banners[index], banners[other] = banners[other], banners[index]
