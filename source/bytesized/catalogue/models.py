@@ -225,6 +225,22 @@ class ReturnRequest(models.Model):
     collected_at = models.DateTimeField(null=True, blank=True) #the "returned on" date, set when collected
     refunded_at = models.DateTimeField(null=True, blank=True) #set when paid
 
+    def mark_collected(self):
+        # delivery staff picked it up from the buyer, or the buyer dropped it off at the store
+        if self.status != "arranging":
+            raise ValidationError("return is not waiting to be collected")
+        self.status = "collected"
+        self.collected_at = timezone.now()
+        self.save(update_fields=["status", "collected_at"])
+
+    def mark_refunded(self):
+        # support staff paid the buyer back, only once the item is back with us
+        if self.status != "collected":
+            raise ValidationError("return has not been collected yet")
+        self.status = "paid"
+        self.refunded_at = timezone.now()
+        self.save(update_fields=["status", "refunded_at"])
+
 
 class WarrantyClaim(models.Model):
     FAULT_CHOICES = [
@@ -257,6 +273,23 @@ class WarrantyClaim(models.Model):
     response = models.TextField(blank=True) #the short description of the outcome shown to the buyer
     submitted_at = models.DateTimeField(default=timezone.now)
     resolved_at = models.DateTimeField(null=True, blank=True)
+
+    def start_review(self):
+        # support staff picked up the claim, so the buyer sees "under review"
+        if self.status != "submitted":
+            raise ValidationError("claim is not waiting for review")
+        self.status = "under_review"
+        self.save(update_fields=["status"])
+
+    def resolve(self, outcome, response):
+        # support staff decided the outcome and wrote the message the buyer sees
+        if self.status != "under_review":
+            raise ValidationError("claim is not under review")
+        self.status = "resolved"
+        self.outcome = outcome
+        self.response = response
+        self.resolved_at = timezone.now()
+        self.save(update_fields=["status", "outcome", "response", "resolved_at"])
 
 
 class BrowsingEvent(models.Model):
@@ -306,3 +339,31 @@ class BrowsingEvent(models.Model):
             price=product.price,
             discount_percent=product.discount_percent,
         )
+
+
+class Banner(models.Model):
+    # One slide of the banner at the top of the catalogue page. The manager adds, removes,
+    # reorders and replaces them; the page shows them in position order.
+    WIDTH, HEIGHT = 2000, 700  # the shape every banner image must have (about 20 : 7), so slides line up
+    RATIO_TOLERANCE = 0.03     # 3%: a few pixels off is fine, a different shape is not
+
+    image = models.ImageField(upload_to="banners/")
+    alt_text = models.CharField(
+        "Description", max_length=150,
+        help_text="What the banner says, for screen readers and if the image fails to load.",
+    )
+    position = models.PositiveIntegerField(default=0)  # 1 = first slide
+
+    class Meta:
+        ordering = ["position", "pk"]
+
+    def __str__(self):
+        return f"Slide {self.position}: {self.alt_text}"
+
+    @classmethod
+    def renumber(cls):
+        """Number the slides 1, 2, 3 ... in their current order, with no gaps."""
+        for number, banner in enumerate(cls.objects.all(), start=1):
+            if banner.position != number:
+                banner.position = number
+                banner.save(update_fields=["position"])

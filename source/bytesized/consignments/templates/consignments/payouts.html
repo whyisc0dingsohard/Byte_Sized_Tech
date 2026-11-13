@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Payouts{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Payouts due</h1>
+    <p class="muted">Sold items whose return window has closed. Pay the seller by their chosen method, then mark it paid.</p>
+
+    <div class="staff-card">
+        {% if consignments %}
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Item</th><th>Seller</th><th>Pay by</th><th>Sold for</th><th>Commission</th><th>Pay seller</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for consignment in consignments %}
+                        {% with profile=consignment.seller.customer_profile %}
+                            <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.seller.username }}</td>
+                                <td>
+                                    {{ profile.get_payout_method_display|default:"Cash" }}
+                                    {% if profile.payout_number %}<br><span class="muted">{{ profile.payout_number }}</span>{% endif %}
+                                </td>
+                                <td>${{ consignment.agreed_price }}</td>
+                                <td class="muted">${{ consignment.commission_amount }}</td>
+                                <td><strong>${{ consignment.seller_payout }}</strong></td>
+                                <td>
+                                    <form method="post" action="{% url 'consignments:mark_paid' consignment.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit">Mark paid</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endwith %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">No payouts due.</p>
+        {% endif %}
+    </div>
+{% endblock %}

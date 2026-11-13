@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Review claim {{ claim.order.pk }}{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'catalogue:staff_claims' %}">&larr; All claims</a>
+    <h1>Review warranty claim: {{ claim.order.product }}</h1>
+
+    <h2>What the buyer reported</h2>
+    <dl class="staff-details">
+        <dt>Buyer</dt><dd>{{ claim.order.buyer.username }} (order {{ claim.order.pk }})</dd>
+        <dt>Fault</dt><dd>{{ claim.get_fault_display }}</dd>
+        <dt>Details</dt><dd>{{ claim.details|linebreaksbr }}</dd>
+        <dt>Submitted</dt><dd>{{ claim.submitted_at|date:"j M Y" }}</dd>
+        <dt>Delivered</dt><dd>{{ claim.order.completed_date_time|date:"j M Y" }}</dd>
+        <dt>Warranty until</dt><dd>{{ claim.order.warranty_window_ends|date:"j M Y" }}</dd>
+    </dl>
+
+    <h2>Our inspection report</h2>
+    <dl class="staff-details">
+        <dt>Grade</dt><dd>{{ inspection.grade }}</dd>
+        <dt>Inspected</dt><dd>{{ inspection.inspected_at|date:"j M Y" }}</dd>
+        <dt>Serial number</dt><dd>{{ inspection.serial_number }}</dd>
+        <dt>Inspector's notes</dt><dd>{{ inspection.notes|default:"-"|linebreaksbr }}</dd>
+    </dl>
+    <div class="photo-strip">
+        <img src="{{ inspection.main_photo.url }}" alt="Main photo">
+        {% for photo in inspection.other_photos.all %}
+            <img src="{{ photo.image.url }}" alt="">
+        {% endfor %}
+    </div>
+
+    <h2>Outcome</h2>
+    <form class="staff-form" method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Resolve claim</button>
+    </form>
+{% endblock %}

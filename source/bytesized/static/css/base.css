@@ -341,34 +341,59 @@ button:hover,
 
 /* -- Cards: one rule per page, so each can be restyled on its own -- */
 
-/* Catalogue page: banner at the top. The pictures sit side by side and slide across by themselves
-   (4 pictures, each held for 5 seconds then 0.7 seconds to slide: 22.8 seconds in all). The first picture is repeated at the end so the loop has no jump back. */
+/* Catalogue page: banner at the top. The slides sit side by side; the script in home.html moves the
+   track along one slide at a time (every 5 seconds, or when the shopper clicks). */
 .banner__viewport {
+    position: relative;
     overflow: hidden;
     border-radius: var(--radius);
 }
 
 .banner__track {
     display: flex;
-    animation: banner-slide 22.8s ease-in-out infinite;
+    cursor: pointer;
+    transition: transform 0.7s ease-in-out;
 }
 
 .banner__slide {
     flex: 0 0 100%;
     width: 100%;
     height: auto;
+    aspect-ratio: 20 / 7; /* every banner is this shape (checked when the manager uploads one) */
+    object-fit: cover;
 }
 
-/* Hold each picture for 5 seconds (21.93% of 22.8s), then take 0.7 seconds (3.07%) to slide to the next */
-@keyframes banner-slide {
-    0%, 21.93%  { transform: translateX(0); }
-    25%, 46.93% { transform: translateX(-100%); }
-    50%, 71.93% { transform: translateX(-200%); }
-    75%, 96.93% { transform: translateX(-300%); }
-    100%        { transform: translateX(-400%); }
+/* Arrows on each side, shown when the mouse is over the banner */
+.banner__arrow {
+    position: absolute;
+    top: 50%;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.55);
+    color: white;
+    font-size: 1.6rem;
+    line-height: 1;
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 0.2s;
 }
 
-/* Dots underneath: each one lights up while its picture is showing */
+.banner:hover .banner__arrow,
+.banner__arrow:focus-visible {
+    opacity: 1;
+}
+
+.banner__arrow:hover {
+    background: rgba(15, 23, 42, 0.8);
+}
+
+.banner__arrow--prev { left: 12px; }
+.banner__arrow--next { right: 12px; }
+
+/* Dots underneath: the current slide's dot is coloured; click one to jump to that slide */
 .banner__dots {
     display: flex;
     justify-content: center;
@@ -376,28 +401,18 @@ button:hover,
     margin-top: 0.5rem;
 }
 
-.banner__dots span {
+.banner__dots button {
     width: 10px;
     height: 10px;
+    padding: 0;
+    border: none;
     border-radius: 50%;
     background: #cbd5e1;
-    animation: banner-dot 22.8s infinite;
 }
 
-.banner__dots span:nth-child(1) { animation-delay: -22.8s; }
-.banner__dots span:nth-child(2) { animation-delay: -17.1s; }
-.banner__dots span:nth-child(3) { animation-delay: -11.4s; }
-.banner__dots span:nth-child(4) { animation-delay: -5.7s; }
-
-@keyframes banner-dot {
-    0%, 25%    { background: var(--brand); }
-    25.01%, 100% { background: #cbd5e1; }
-}
-
-/* Hovering over the banner pauses it */
-.banner:hover .banner__track,
-.banner:hover .banner__dots span {
-    animation-play-state: paused;
+.banner__dots button.is-active,
+.banner__dots button:hover {
+    background: var(--brand);
 }
 
 /* Catalogue page: a row of products per category that scrolls sideways */
@@ -1544,4 +1559,224 @@ button:disabled:hover {
 
 .staff-form > p:first-of-type {
     margin-top: 0;
+}
+
+/* -- Count tiles at the top of staff home -- */
+.staff-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.staff-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+}
+
+.staff-tile:hover {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+}
+
+.staff-tile__count {
+    color: var(--brand-dark);
+    font-size: 1.8rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.staff-tile__label {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+/* Return statuses: waiting to collect, collected and waiting for the refund */
+.status--return-arranging { background: #fef3c7; color: #92400e; }
+.status--return-collected { background: var(--brand-soft); color: var(--brand-dark); }
+
+/* Warranty claim statuses */
+.status--claim-submitted    { background: #fef3c7; color: #92400e; }
+.status--claim-under_review { background: var(--brand-soft); color: var(--brand-dark); }
+
+/* Outcome choices on the review page, one per line */
+.staff-form ul {
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Small grey hint under a form field */
+.staff-form .helptext {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* Statistics tiles are not links, so they do not change on hover */
+div.staff-tile:hover {
+    border-color: var(--border);
+    background: var(--surface);
+}
+
+/* Handover we have to go and collect from the seller */
+.status--pickup { background: #fef3c7; color: #92400e; }
+
+/* -- Manager dashboard -- */
+.kpi-change {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.chart-card {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.chart-card h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+}
+
+.chart-card--wide {
+    grid-column: 1 / -1; /* the 30-day chart takes the full width */
+}
+
+.chart-box {
+    position: relative;
+    height: 240px; /* Chart.js fills this box */
+}
+
+/* -- Inspection form: fields side by side, in sections -- */
+.staff-form--wide {
+    max-width: 900px;
+}
+
+.staff-form--wide h2 {
+    margin: 1.5rem 0 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 1.1rem;
+}
+
+.staff-form--wide h2:first-of-type {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.75rem 1.25rem;
+}
+
+.form-grid .form-grid__wide {
+    grid-column: 1 / -1;
+}
+
+.form-grid label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: bold;
+}
+
+.form-grid input,
+.form-grid select,
+.form-grid textarea {
+    width: 100%;
+    max-width: none;
+}
+
+.form-grid .helptext {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.form-grid .errorlist {
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--danger);
+    font-size: 0.85rem;
+}
+
+.staff-form--wide > button[type="submit"] {
+    margin-top: 1.5rem;
+}
+
+/* -- Manager: homepage banners -- */
+.banner-row {
+    display: grid;
+    grid-template-columns: 320px 1fr auto;
+    gap: 1.25rem;
+    align-items: start;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.banner-row__image {
+    width: 100%;
+    aspect-ratio: 20 / 7;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+.banner-row__title {
+    margin: 0 0 0.5rem;
+    font-weight: bold;
+}
+
+.banner-row__form label {
+    display: block;
+    margin: 0.5rem 0 0.2rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.banner-row__form input[type="text"] {
+    width: 100%;
+}
+
+.banner-row__form button {
+    margin-top: 0.75rem;
+}
+
+.banner-row__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.banner-row__actions button {
+    width: 100%;
+    white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+    .banner-row {
+        grid-template-columns: 1fr; /* stack on narrow screens */
+    }
 }

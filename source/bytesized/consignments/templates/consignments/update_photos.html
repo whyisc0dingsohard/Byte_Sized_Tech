@@ -1,22 +1,26 @@
 {% extends "base.html" %}
 
-{% block title %}Update photos {{ consignment.pk }}{% endblock %}
+{% block title %}Edit product {{ consignment.pk }}{% endblock %}
 
 {% block content %}
-    <a class="back-link" href="{% url 'consignments:manage_photos' %}">&larr; All products</a>
-    <h1>Update photos: {{ consignment.brand|upper }} {{ consignment.model_name }}</h1>
-
-    <h2>Current photos</h2>
-    <div class="photo-strip">
-        <img src="{{ consignment.inspection.main_photo.url }}" alt="Main photo">
-        {% for photo in consignment.inspection.other_photos.all %}
-            <img src="{{ photo.image.url }}" alt="">
-        {% endfor %}
-    </div>
+    <a class="back-link" href="{% url 'catalogue:product_detail' consignment.product.pk %}">&larr; Product page</a>
+    <h1>Edit product: {{ consignment.brand|upper }} {{ consignment.model_name }}</h1>
+    <p class="muted">Listed at ${{ consignment.agreed_price }}, grade {{ consignment.inspection.grade }}.</p>
 
     <form class="staff-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Save photos</button>
+        <h2>Details</h2>
+        {{ details_form.as_p }}
+
+        <h2>Photos</h2>
+        <div class="photo-strip">
+            <img src="{{ consignment.inspection.main_photo.url }}" alt="Main photo">
+            {% for photo in consignment.inspection.other_photos.all %}
+                <img src="{{ photo.image.url }}" alt="">
+            {% endfor %}
+        </div>
+        {{ photos_form.as_p }}
+
+        <button type="submit">Save changes</button>
     </form>
 {% endblock %}

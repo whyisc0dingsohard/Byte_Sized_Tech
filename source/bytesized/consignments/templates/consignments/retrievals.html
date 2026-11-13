@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Retrieval in store{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Retrieval in store</h1>
+    <p class="muted">Items going back to their sellers: failed inspections, declined revised prices, expired listings and early withdrawals. Mark one returned when the seller collects it.</p>
+
+    <div class="staff-card">
+        {% if retrievals %}
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Item</th><th>Seller</th><th>Phone</th><th>Agreed price</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for consignment in retrievals %}
+                        <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.seller.username }}</td>
+                                <td>{{ consignment.seller.customer_profile.phone_number|default:"-" }}</td>
+                                <td>${{ consignment.agreed_price }}</td>
+                                <td>
+                                    <form method="post" action="{% url 'consignments:mark_returned' consignment.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit">Mark returned</button>
+                                    </form>
+                                </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">Nothing waiting for retrieval.</p>
+        {% endif %}
+    </div>
+{% endblock %}

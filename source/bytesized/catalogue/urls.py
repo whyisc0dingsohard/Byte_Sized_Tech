@@ -22,4 +22,13 @@ urlpatterns = [
     path("cart/checkout/pay/", views.checkout_pay, name="checkout_pay"),
     path("staff/orders/", views.staff_orders, name="staff_orders"),
     path("staff/orders/<int:pk>/update/", views.update_order, name="update_order"),
+    path("staff/returns/", views.staff_returns, name="staff_returns"),
+    path("staff/banners/", views.staff_banners, name="staff_banners"),
+    path("staff/banners/<int:pk>/update/", views.update_banner, name="update_banner"),
+    path("staff/banners/<int:pk>/move/<str:direction>/", views.move_banner, name="move_banner"),
+    path("staff/banners/<int:pk>/delete/", views.delete_banner, name="delete_banner"),
+    path("staff/returns/<int:pk>/update/", views.update_return, name="update_return"),
+    path("staff/claims/", views.staff_claims, name="staff_claims"),
+    path("staff/claims/<int:pk>/start/", views.start_claim_review, name="start_claim_review"),
+    path("staff/claims/<int:pk>/", views.review_claim, name="review_claim"),
 ]

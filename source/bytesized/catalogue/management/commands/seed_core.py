@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from catalogue.models import Category
+from catalogue.models import Banner, Category
 
 # Only specs the general public knows. Brand, model and serial number are asked
 # separately by the sell form, so they are not repeated here.
@@ -61,6 +61,14 @@ CATEGORIES = {
 }
 
 
+DEFAULT_BANNERS = [
+    ("banner-welcome.png", "Welcome to Byte-Sized Tech: pre-owned laptops, PCs and parts"),
+    ("banner-buyers.png", "How it works for buyers: browse, check out, enjoy"),
+    ("banner-sellers.png", "How it works for sellers: submit, we list and sell, get paid"),
+    ("banner-sales.png", "Products sold on Byte-Sized Tech"),
+]
+
+
 class Command(BaseCommand):
     help = "Create or update the default categories. Safe to run more than once."
 
@@ -72,3 +80,10 @@ class Command(BaseCommand):
             )
             status = "created" if created else "updated"
             self.stdout.write(f"{status}: {category.name}")
+
+        # The four starting banner slides (their images are already in media/banners).
+        # Only added when there are none, so the manager's own slides are never overwritten.
+        if not Banner.objects.exists():
+            for position, (file_name, alt_text) in enumerate(DEFAULT_BANNERS, start=1):
+                Banner.objects.create(image=f"banners/{file_name}", alt_text=alt_text, position=position)
+            self.stdout.write(f"created: {len(DEFAULT_BANNERS)} banner slides")
