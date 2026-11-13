@@ -137,6 +137,7 @@ class Consignment(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     received_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True) #when the manager paid the seller
     reminded_status = models.CharField(max_length=20, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True) #set when staff pay the seller out (status becomes "paid")
 
@@ -358,6 +359,39 @@ class Consignment(models.Model):
         self.received_at = timezone.now()
         self.save(update_fields=["status", "received_at"])
 
+    @property
+    def payout_state(self):
+        # where the seller's money stands: "waiting" (return window still open), "ready",
+        # "paid", "returned" (the buyer returned it or got a warranty refund), or None if not sold
+        if self.status == "paid":
+            return "paid"
+        if self.status != "sold":
+            return None
+        order = getattr(getattr(self, "product", None), "order", None)
+        if order is None or order.status != "delivered" or order.in_return_window:
+            return "waiting"
+        claim = getattr(order, "warranty_claim", None)
+        if hasattr(order, "return_request") or (claim and claim.outcome == "refund"):
+            return "returned"
+        return "ready"
+
+    @classmethod
+    def ready_for_payout(cls):
+        # sold items whose return window has closed and that were not returned or refunded
+        sold = (
+            cls.objects.filter(status="sold")
+            .select_related("seller__customer_profile", "product__order__return_request", "product__order__warranty_claim")
+            .order_by("pk")
+        )
+        return [consignment for consignment in sold if consignment.payout_state == "ready"]
+
+    def mark_paid(self):
+        if self.payout_state != "ready":
+            raise ValidationError("item is not ready for payout")
+        self.status = "paid"
+        self.paid_at = timezone.now()
+        self.save(update_fields=["status", "paid_at"])
+
     def mark_returned(self):
         if self.status != "retrieve_in_store":
             raise ValidationError("item is not on status retrieve_in_store")
@@ -367,6 +401,15 @@ class Consignment(models.Model):
     def mark_reminded(self):
         self.reminded_status = self.status
         self.save(update_fields=["reminded_status"])
+
+    @classmethod
+    def needing_reminder(cls):
+        # items whose seller still needs a message about their current status (used by the reminders page and staff home)
+        return (
+            cls.objects
+            .filter(status__in=["expired", "retrieve_in_store", "revised_price"])
+            .exclude(reminded_status=models.F("status"))
+        )
 
 
 class Inspection(models.Model):

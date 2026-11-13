@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal, InvalidOperation
 from itertools import groupby
 from urllib.parse import urlencode
@@ -13,13 +14,13 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
-from accounts.decorators import role_required
-from .forms import CheckoutForm, ReturnRequestForm, WarrantyClaimForm
+from accounts.decorators import manager_required, role_required
+from .forms import BannerForm, CheckoutForm, ClaimOutcomeForm, ReturnRequestForm, WarrantyClaimForm
 from consignments.models import Consignment, PricingSetting
 
 from ml.recommender import recommend_for, similar_to
 
-from .models import BrowsingEvent, Cart, Category, Order, Product, Wishlist
+from .models import Banner, BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, Wishlist, WarrantyClaim
 
 
 GRADES = ("A", "B", "C")
@@ -133,7 +134,7 @@ def product_list(request):
     return render(
         request,
         "catalogue/home.html",
-        {"products": products, "sections": sections, "recommended": recommended, "menu_categories": Category.objects.order_by("name")},
+        {"products": products, "sections": sections, "recommended": recommended, "menu_categories": Category.objects.order_by("name"), "banners": Banner.objects.all()},
     )
 
 
@@ -180,6 +181,10 @@ def product_detail(request, pk):
         or back_url.split("?")[0].endswith(request.path)  # came from this same page
     ):
         back_url = reverse("catalogue:home")
+    if "/staff/inspect/" in back_url: #came from an inspection that is finished
+        back_url = reverse("consignments:inspections")
+    elif re.search(r"/staff/photos/\d+/", back_url): #came from the edit page after saving
+        back_url = reverse("consignments:manage_photos")
 
     return render(
         request,
@@ -541,3 +546,126 @@ def update_order(request, pk):
     except ValidationError as error:
         messages.error(request, error.messages[0])
     return redirect("catalogue:staff_orders")
+
+
+@role_required("delivery", "support")
+def staff_returns(request):
+    returns = (
+        ReturnRequest.objects.exclude(status="paid") #refunded returns are finished
+        .select_related("order__product", "order__buyer")
+        .order_by(F("scheduled_return_date").asc(nulls_last=True), "requested_at") #soonest pickup first, drop-offs last
+    )
+    return render(request, "catalogue/staff_returns.html", {"returns": returns})
+
+
+@role_required("delivery", "support")
+@require_POST
+def update_return(request, pk):
+    return_request = get_object_or_404(ReturnRequest, pk=pk)
+    action = request.POST.get("action")
+    action_roles = {"collect": "delivery", "refund": "support"} # who may press each button
+    if request.user.role != "manager" and request.user.role != action_roles.get(action):
+        messages.error(request, "Your role can't do that step.")
+        return redirect("catalogue:staff_returns")
+    try:
+        if action == "collect":
+            return_request.mark_collected()
+            messages.success(request, f"Return for order {return_request.order.pk} marked collected.")
+        elif action == "refund":
+            return_request.mark_refunded()
+            messages.success(request, f"Return for order {return_request.order.pk} marked refunded.")
+        else:
+            messages.error(request, "Invalid return action.")
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    return redirect("catalogue:staff_returns")
+
+
+@role_required("support")
+def staff_claims(request):
+    claims = (
+        WarrantyClaim.objects.exclude(status="resolved")
+        .select_related("order__product__consignment__inspection", "order__buyer")
+        .order_by("submitted_at") #oldest claim first
+    )
+    return render(request, "catalogue/staff_claims.html", {"claims": claims})
+
+
+@role_required("support")
+@require_POST
+def start_claim_review(request, pk):
+    claim = get_object_or_404(WarrantyClaim, pk=pk)
+    try:
+        claim.start_review()
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return redirect("catalogue:staff_claims")
+    return redirect("catalogue:review_claim", pk=claim.pk)
+
+
+@role_required("support")
+def review_claim(request, pk):
+    claim = get_object_or_404(
+        WarrantyClaim.objects.select_related("order__product__consignment__inspection", "order__buyer"),
+        pk=pk,
+        status="under_review", #only claims that have been started
+    )
+    form = ClaimOutcomeForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        claim.resolve(form.cleaned_data["outcome"], form.cleaned_data["response"])
+        messages.success(request, f"Claim for order {claim.order.pk} resolved: {claim.get_outcome_display()}.")
+        return redirect("catalogue:staff_claims")
+    inspection = claim.order.product.consignment.inspection
+    return render(request, "catalogue/review_claim.html", {"claim": claim, "inspection": inspection, "form": form})
+
+
+@manager_required
+def staff_banners(request):
+    add_form = BannerForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and add_form.is_valid():  # the "Add a slide" form at the bottom
+        banner = add_form.save(commit=False)
+        banner.position = Banner.objects.count() + 1  # new slides go last
+        banner.save()
+        messages.success(request, "Slide added at the end.")
+        return redirect("catalogue:staff_banners")
+    edit_forms = [(banner, BannerForm(instance=banner, prefix=f"banner{banner.pk}")) for banner in Banner.objects.all()]
+    return render(request, "catalogue/staff_banners.html", {"edit_forms": edit_forms, "add_form": add_form})
+
+
+@manager_required
+@require_POST
+def update_banner(request, pk):
+    banner = get_object_or_404(Banner, pk=pk)
+    form = BannerForm(request.POST, request.FILES, instance=banner, prefix=f"banner{banner.pk}")
+    if form.is_valid():
+        form.save()
+        messages.success(request, f"Slide {banner.position} updated.")
+    else:
+        for errors in form.errors.values():  # show why, e.g. the wrong shape
+            messages.error(request, f"Slide {banner.position} not changed: {errors[0]}")
+    return redirect("catalogue:staff_banners")
+
+
+@manager_required
+@require_POST
+def move_banner(request, pk, direction):
+    banners = list(Banner.objects.all())
+    index = next(i for i, banner in enumerate(banners) if banner.pk == pk)
+    other = index - 1 if direction == "up" else index + 1
+    if 0 <= other < len(banners):  # swap with the slide before or after it
+        banners[index], banners[other] = banners[other], banners[index]
+        for number, banner in enumerate(banners, start=1):
+            if banner.position != number:
+                banner.position = number
+                banner.save(update_fields=["position"])
+    return redirect("catalogue:staff_banners")
+
+
+@manager_required
+@require_POST
+def delete_banner(request, pk):
+    banner = get_object_or_404(Banner, pk=pk)
+    banner.delete()  # the image file stays in media/banners, in case it is wanted again
+    Banner.renumber()
+    messages.success(request, "Slide removed.")
+    return redirect("catalogue:staff_banners")

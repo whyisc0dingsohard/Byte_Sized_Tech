@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Returns{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Returns</h1>
+
+    <div class="staff-card">
+        {% if returns %}
+            <table>
+                <thead>
+                    <tr><th>Order</th><th>Product</th><th>Buyer</th><th>Reason</th><th>Method</th><th>Status</th><th>Next step</th></tr>
+                </thead>
+                <tbody>
+                    {% for return_request in returns %}
+                        <tr>
+                            <td class="muted">{{ return_request.order.pk }}</td>
+                            <td>{{ return_request.order.product }}</td>
+                            <td>{{ return_request.order.buyer.username }}</td>
+                            <td>
+                                {{ return_request.get_reason_display }}
+                                {% if return_request.details %}<br><span class="muted">{{ return_request.details }}</span>{% endif %}
+                            </td>
+                            <td>
+                                {% if return_request.return_method == "pickup" %}
+                                    Pick up on {{ return_request.scheduled_return_date|date:"j M Y" }}
+                                    <br><span class="muted">{{ return_request.order.delivery_address }} {{ return_request.order.delivery_postal_code }}</span>
+                                {% else %}
+                                    Drop off at store
+                                {% endif %}
+                            </td>
+                            <td><span class="status status--return-{{ return_request.status }}">{% if return_request.status == "arranging" %}To collect{% else %}{{ return_request.get_status_display }}{% endif %}</span></td>
+                            <td>
+                                <form method="post" action="{% url 'catalogue:update_return' return_request.pk %}">
+                                    {% csrf_token %}
+                                    {% if return_request.status == "arranging" and user.can_deliver %}
+                                        <button type="submit" name="action" value="collect">Mark collected</button>
+                                    {% elif return_request.status == "collected" and user.can_support %}
+                                        <button type="submit" name="action" value="refund">Mark refunded</button>
+                                    {% else %}
+                                        <span class="muted">Waiting for {% if return_request.status == "arranging" %}collection{% else %}refund{% endif %}</span>
+                                    {% endif %}
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">No open returns.</p>
+        {% endif %}
+    </div>
+{% endblock %}

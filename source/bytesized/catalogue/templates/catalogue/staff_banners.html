@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Homepage banners{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Homepage banners</h1>
+    <p class="muted">The slides at the top of the catalogue page, in order. Shoppers can click a slide to see the next one. Every image must be 2000 × 700 px or the same shape.</p>
+
+    {% for banner, form in edit_forms %}
+        <div class="banner-row">
+            <img class="banner-row__image" src="{{ banner.image.url }}" alt="{{ banner.alt_text }}">
+            <form class="banner-row__form" method="post" enctype="multipart/form-data" action="{% url 'catalogue:update_banner' banner.pk %}">
+                {% csrf_token %}
+                <p class="banner-row__title">Slide {{ banner.position }}</p>
+                {{ form.alt_text.label_tag }} {{ form.alt_text }}
+                <label for="{{ form.image.id_for_label }}">Replace image (optional)</label> {{ form.image }}
+                <button type="submit">Save slide</button>
+            </form>
+            <div class="banner-row__actions">
+                <form method="post" action="{% url 'catalogue:move_banner' banner.pk 'up' %}">{% csrf_token %}<button type="submit" class="btn--light" {% if forloop.first %}disabled{% endif %} aria-label="Move slide {{ banner.position }} up">&uarr; Earlier</button></form>
+                <form method="post" action="{% url 'catalogue:move_banner' banner.pk 'down' %}">{% csrf_token %}<button type="submit" class="btn--light" {% if forloop.last %}disabled{% endif %} aria-label="Move slide {{ banner.position }} down">&darr; Later</button></form>
+                <form method="post" action="{% url 'catalogue:delete_banner' banner.pk %}">{% csrf_token %}<button type="submit" class="button--danger">Remove</button></form>
+            </div>
+        </div>
+    {% empty %}
+        <div class="staff-card"><p class="empty-state">No slides, so the catalogue page shows no banner. Add one below.</p></div>
+    {% endfor %}
+
+    <h2>Add a slide</h2>
+    <form class="staff-form" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ add_form.as_p }}
+        <button type="submit">Add slide</button>
+    </form>
+{% endblock %}

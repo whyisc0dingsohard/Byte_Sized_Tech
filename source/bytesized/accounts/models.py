@@ -7,7 +7,7 @@ STAFF_ROLES = ("delivery", "inspector", "support", "manager")
 class User(AbstractUser):
     email = models.EmailField(unique=True)
     role = models.CharField(
-        max_length=10,                       # "inspector" is 9 letters
+        max_length=10,
         choices=[
             ("customer", "Customer"),
             ("delivery", "Delivery"),
@@ -20,9 +20,8 @@ class User(AbstractUser):
 
     @property
     def is_staff_role(self):
-        return self.role in STAFF_ROLES  # any staff job, used to switch the sidebar to staff links
+        return self.role in STAFF_ROLES
 
-    # what this staff member may do; the manager may do everything
     @property
     def can_deliver(self):
         return self.role in ("delivery", "manager")

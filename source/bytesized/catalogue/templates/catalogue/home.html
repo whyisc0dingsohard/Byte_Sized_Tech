@@ -4,18 +4,26 @@
 {% block title %}Catalogue{% endblock %}
 
 {% block content %}
-    <div class="banner">
-        <div class="banner__viewport">
-        <div class="banner__track">
-        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-welcome.png" alt="Welcome to Byte-Sized Tech: pre-owned laptops, PCs and parts">
-        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-buyers.png" alt="How it works for buyers: browse, check out, enjoy">
-        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-sellers.png" alt="How it works for sellers: submit, we list and sell, get paid">
-        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-sales.png" alt="Products sold on Byte-Sized Tech">
-        <img class="banner__slide" src="{% get_media_prefix %}banners/banner-welcome.png" alt="" aria-hidden="true">
+    {% if banners %}
+        <div class="banner" data-banner>
+            <div class="banner__viewport">
+                <div class="banner__track">
+                    {% for banner in banners %}
+                        <img class="banner__slide" src="{{ banner.image.url }}" alt="{{ banner.alt_text }}">
+                    {% endfor %}
+                </div>
+                {% if banners|length > 1 %}
+                    <button type="button" class="banner__arrow banner__arrow--prev" aria-label="Previous slide">&lsaquo;</button>
+                    <button type="button" class="banner__arrow banner__arrow--next" aria-label="Next slide">&rsaquo;</button>
+                {% endif %}
+            </div>
+            {% if banners|length > 1 %}
+                <div class="banner__dots">
+                    {% for banner in banners %}<button type="button" aria-label="Show slide {{ forloop.counter }}"></button>{% endfor %}
+                </div>
+            {% endif %}
         </div>
-        </div>
-        <div class="banner__dots"><span></span><span></span><span></span><span></span></div>
-    </div>
+    {% endif %}
 
     {% if products %}
         {% if recommended %} {# picked by the recommendation model for this customer #}
@@ -72,6 +80,36 @@
         <p>No products are currently available.</p>
     {% endif %}
 
+    <script>
+        // Banner: moves to the next slide every 5 seconds; click a slide or the arrow for the next one,
+        // the left arrow for the previous one, or a dot to jump to that slide. Pauses while the mouse is over it.
+        (function () {
+            var banner = document.querySelector("[data-banner]");
+            if (!banner) return;
+            var track = banner.querySelector(".banner__track");
+            var slides = track.querySelectorAll(".banner__slide");
+            var dots = banner.querySelectorAll(".banner__dots button");
+            var current = 0, timer;
+            function show(index) {
+                current = (index + slides.length) % slides.length; // wraps round at both ends
+                track.style.transform = "translateX(-" + current * 100 + "%)";
+                dots.forEach(function (dot, i) { dot.classList.toggle("is-active", i === current); });
+            }
+            function restart() {
+                clearInterval(timer);
+                if (slides.length > 1) timer = setInterval(function () { show(current + 1); }, 5000);
+            }
+            track.addEventListener("click", function () { show(current + 1); restart(); });
+            var prev = banner.querySelector(".banner__arrow--prev"), next = banner.querySelector(".banner__arrow--next");
+            if (prev) prev.addEventListener("click", function () { show(current - 1); restart(); });
+            if (next) next.addEventListener("click", function () { show(current + 1); restart(); });
+            dots.forEach(function (dot, i) { dot.addEventListener("click", function () { show(i); restart(); }); });
+            banner.addEventListener("mouseenter", function () { clearInterval(timer); });
+            banner.addEventListener("mouseleave", restart);
+            show(0);
+            restart();
+        })();
+    </script>
     <script>
         // Each arrow scrolls its row by most of the row's visible width, so several cards move at once.
         document.querySelectorAll(".product-row").forEach(function (row) {

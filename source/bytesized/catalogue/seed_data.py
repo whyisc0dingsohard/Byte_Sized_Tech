@@ -97,6 +97,14 @@ ITEMS = [
      "specs": {"cooler_type": "AIO liquid", "size_mm": 360, "lighting": "RGB"},
      "cond": GOOD, "handover": "drop_off", "slot": "12:00-14:00", "status": "agreed",
      "suggested": "140.00", "agreed": "130.00"},
+    # agreed with pick up: delivery staff go to the seller to collect it
+    {"serial": "demo-048", "seller": "priya", "category": "RAM",
+     "brand": "corsair", "model": "vengeance rgb 32gb ddr5 6000",
+     "specs": {"capacity_gb": 32, "modules": 2, "generation": "DDR5",
+               "speed_mhz": 6000, "form_factor": "Desktop (DIMM)"},
+     "cond": GOOD, "handover": "pick_up", "slot": "14:00-16:00", "status": "agreed",
+     "pickup": ("12 Sample Road #03-14", "345678"),
+     "suggested": "120.00", "agreed": "110.00"},
     # received: staff have the item, no inspection yet
     {"serial": "demo-011", "seller": "wei_ming", "category": "Monitor",
      "brand": "corsair", "model": "xeneon 34wqhd240-c oled",

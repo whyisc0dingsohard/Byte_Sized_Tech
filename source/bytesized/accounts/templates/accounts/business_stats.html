@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Dashboard</h1>
+
+    <section class="staff-section">
+        <h2>{{ month_name }} so far</h2>
+        <div class="staff-tiles">
+            {% for kpi in kpis %}
+                <div class="staff-tile">
+                    <span class="staff-tile__count">{% if kpi.money %}${{ kpi.now|floatformat:"2g" }}{% else %}{{ kpi.now }}{% endif %}</span>
+                    <span class="staff-tile__label">{{ kpi.label }}</span>
+                    <span class="kpi-change">
+                        Last month: {% if kpi.money %}${{ kpi.before|floatformat:"2g" }}{% else %}{{ kpi.before }}{% endif %}
+                        {% if kpi.change is not None %}({% if kpi.change >= 0 %}+{% endif %}{{ kpi.change }}%){% endif %}
+                    </span>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="chart-grid">
+        <div class="chart-card chart-card--wide"><h2>Sales value, last 30 days</h2><div class="chart-box"><canvas id="chart-daily"></canvas></div></div>
+        <div class="chart-card"><h2>Commission earned per month</h2><div class="chart-box"><canvas id="chart-monthly"></canvas></div></div>
+        <div class="chart-card"><h2>Sales value by category</h2><div class="chart-box"><canvas id="chart-category"></canvas></div></div>
+        <div class="chart-card"><h2>Consignments by stage</h2><div class="chart-box"><canvas id="chart-stages"></canvas></div></div>
+        <div class="chart-card"><h2>Warranty claims</h2><div class="chart-box"><canvas id="chart-claims"></canvas></div></div>
+    </div>
+
+    <section class="staff-section">
+        <h2>All time</h2>
+        <div class="staff-tiles">
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.sales_count }}</span><span class="staff-tile__label">Items sold</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.revenue|floatformat:"2g" }}</span><span class="staff-tile__label">Sales value</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.commission|floatformat:"2g" }}</span><span class="staff-tile__label">Commission earned</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.paid_to_sellers|floatformat:"2g" }}</span><span class="staff-tile__label">Paid to sellers</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.payouts_due }}</span><span class="staff-tile__label">Payouts due</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.refunded_count }}</span><span class="staff-tile__label">Refunded orders (not counted)</span></div>
+        </div>
+    </section>
+
+    <section class="staff-section">
+        <h2>Stock</h2>
+        <div class="staff-tiles">
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.listed_count }}</span><span class="staff-tile__label">Items on sale</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">${{ stats.stock_value|floatformat:"2g" }}</span><span class="staff-tile__label">Stock value</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.avg_days_in_stock|default:"-" }}</span><span class="staff-tile__label">Average days on sale so far</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.avg_days_to_sell|default:"-" }}</span><span class="staff-tile__label">Average days to sell</span></div>
+        </div>
+    </section>
+
+    <section class="staff-section">
+        <h2>Recommendations</h2>
+        <div class="staff-tiles">
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.rec_clicks }}</span><span class="staff-tile__label">Clicks on "Recommended for you"</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{% if stats.rec_click_share is not None %}{{ stats.rec_click_share }}%{% else %}-{% endif %}</span><span class="staff-tile__label">Of product views came from a recommendation</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ stats.bought_after_rec }}</span><span class="staff-tile__label">Bought after clicking a recommendation</span></div>
+        </div>
+    </section>
+
+    {{ charts|json_script:"chart-data" }}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script>
+        // Draws the five charts from the numbers the view worked out (chart-data above)
+        (function () {
+            if (!window.Chart) return; // no internet: the figures above still show
+            var data = JSON.parse(document.getElementById("chart-data").textContent);
+            var teal = "#0f766e", tealSoft = "rgba(15, 118, 110, 0.15)";
+            var money = function (value) { return "$" + value.toLocaleString(); };
+            Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+            Chart.defaults.plugins.legend.display = false;
+            Chart.defaults.maintainAspectRatio = false; // each chart fills its fixed-height box
+
+            new Chart(document.getElementById("chart-daily"), {
+                type: "line",
+                data: { labels: data.daily.labels, datasets: [{ data: data.daily.values, borderColor: teal, backgroundColor: tealSoft, fill: true, cubicInterpolationMode: "monotone" }] },
+                options: { scales: { y: { beginAtZero: true, ticks: { callback: money } } } }
+            });
+            new Chart(document.getElementById("chart-monthly"), {
+                type: "bar",
+                data: { labels: data.monthly.labels, datasets: [{ data: data.monthly.values, backgroundColor: teal }] },
+                options: { scales: { y: { beginAtZero: true, ticks: { callback: money } } } }
+            });
+            new Chart(document.getElementById("chart-category"), {
+                type: "bar",
+                data: { labels: data.category.labels, datasets: [{ data: data.category.values, backgroundColor: teal }] },
+                options: { indexAxis: "y", scales: { x: { beginAtZero: true, ticks: { callback: money } } } }
+            });
+            new Chart(document.getElementById("chart-stages"), {
+                type: "bar",
+                data: { labels: data.stages.labels, datasets: [{ data: data.stages.values, backgroundColor: "#64748b" }] },
+                options: { indexAxis: "y", scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { ticks: { autoSkip: false } } } }
+            });
+            new Chart(document.getElementById("chart-claims"), {
+                type: "doughnut",
+                data: { labels: data.claims.labels, datasets: [{ data: data.claims.values,
+                        backgroundColor: ["#b45309", "#0f766e", "#1e40af", "#7c3aed", "#b91c1c"] }] },
+                options: { cutout: "60%", plugins: { legend: { display: true, position: "right" } } }
+            });
+        })();
+    </script>
+{% endblock %}

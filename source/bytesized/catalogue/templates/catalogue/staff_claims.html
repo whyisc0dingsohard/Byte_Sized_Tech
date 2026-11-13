@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Warranty claims{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Warranty claims</h1>
+
+    <div class="staff-card">
+        {% if claims %}
+            <table>
+                <thead>
+                    <tr><th>Order</th><th>Product</th><th>Buyer</th><th>Fault</th><th>Submitted</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for claim in claims %}
+                        <tr>
+                            <td class="muted">{{ claim.order.pk }}</td>
+                            <td>{{ claim.order.product }}</td>
+                            <td>{{ claim.order.buyer.username }}</td>
+                            <td>{{ claim.get_fault_display }}</td>
+                            <td>{{ claim.submitted_at|date:"j M Y" }}</td>
+                            <td><span class="status status--claim-{{ claim.status }}">{{ claim.get_status_display }}</span></td>
+                            <td>
+                                {% if claim.status == "submitted" %}
+                                    <form method="post" action="{% url 'catalogue:start_claim_review' claim.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit">Start review</button>
+                                    </form>
+                                {% else %}
+                                    <a class="btn" href="{% url 'catalogue:review_claim' claim.pk %}">Continue review</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">No open warranty claims.</p>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -79,7 +79,22 @@ class SellForm(forms.ModelForm):
             super()._post_clean()
 
 
-class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
+def readable(value):
+    """'lightly_used' -> 'Lightly used', so stored answers read like the seller saw them."""
+    return str(value).replace("_", " ").capitalize()
+
+
+def spec_field(name, kind):
+    """One form field for a category spec: a number box, a text box or a dropdown (the same as SellForm)."""
+    label = name.replace("_", " ").capitalize()
+    if kind == "int":
+        return forms.IntegerField(label=label, min_value=0)
+    if kind == "str":
+        return forms.CharField(label=label, max_length=100)
+    return forms.ChoiceField(label=label, choices=[(option, option) for option in kind])
+
+
+class InspectionForm(forms.ModelForm):
     other_photos = MultipleImageField(required=False, label="Other photos (optional)")
 
     class Meta:
@@ -88,34 +103,69 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
             "brand",
             "model_name",
             "serial_number",
-            "specs_answers",
-            "condition_answers",
             "revised_price",
             "grade",
             "notes",
             "main_photo",
-        )
+        ) #specs_answers and condition_answers are built from one field per question, see __init__
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
+        labels = {"notes": "Inspector description"}
 
     def __init__(self, consignment, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.consignment = consignment
 
-        for field_name in (
-            "brand",
-            "model_name",
-            "serial_number",
-            "specs_answers",
-            "condition_answers",
-        ):
+        for field_name in ("brand", "model_name", "serial_number"):
             value = getattr(consignment, field_name)
             if value:
                 self.fields[field_name].initial = value #auto fills initially, inspector will edit these if needed
 
         if consignment.suggested_price is not None:
             self.fields["revised_price"].initial = consignment.suggested_price #auto fills initially, inspector will edit these if needed
+
+        # one field per spec of this category, filled with the seller's answer
+        for name, kind in consignment.category.category_spec.items():
+            field = spec_field(name, kind)
+            answer = consignment.specs_answers.get(name)
+            field.initial = answer
+            field.help_text = f"Seller said: {answer if answer not in (None, '') else '-'}"
+            self.fields[f"spec_{name}"] = field
+
+        # one dropdown per condition question, filled with the seller's answer
+        for name, options in Consignment.CONDITION_QUESTIONS.items():
+            answer = consignment.condition_answers.get(name)
+            self.fields[f"cond_{name}"] = forms.ChoiceField(
+                label=readable(name),
+                choices=[(option, readable(option)) for option in options],
+                initial=answer,
+                help_text=f"Seller said: {readable(answer) if answer else '-'}",
+            )
+
+    # the fields in each section of the page, in order
+    def section(self, names):
+        return [self[name] for name in names]
+
+    @property
+    def item_fields(self):
+        return self.section(["brand", "model_name", "serial_number"])
+
+    @property
+    def spec_fields(self):
+        return self.section([name for name in self.fields if name.startswith("spec_")])
+
+    @property
+    def condition_fields(self):
+        return self.section([name for name in self.fields if name.startswith("cond_")])
+
+    @property
+    def result_fields(self):
+        return self.section(["grade", "revised_price", "notes"])
+
+    @property
+    def photo_fields(self):
+        return self.section(["main_photo", "other_photos"])
 
     def clean(self):
         cleaned = super().clean()
@@ -126,14 +176,12 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
                 cleaned[field_name] = value.lower() #standardise lowercase
 
         self.instance.consignment = self.consignment
-        for field_name in (
-            "brand",
-            "model_name",
-            "serial_number",
-            "specs_answers",
-            "condition_answers",
-        ):
+        for field_name in ("brand", "model_name", "serial_number"):
             setattr(self.instance, field_name, cleaned.get(field_name))
+        self.instance.specs_answers = { #puts the fields back into one dictionary, like SellForm
+            name: cleaned.get(f"spec_{name}") for name in self.consignment.category.category_spec}
+        self.instance.condition_answers = {
+            name: cleaned.get(f"cond_{name}") for name in Consignment.CONDITION_QUESTIONS}
 
         return cleaned
 
@@ -149,6 +197,13 @@ class InspectionForm(forms.ModelForm): #INCOMPLETE, DID NOT ADD REVISED PRICE
         inspection = super().save()
         for image in self.cleaned_data["other_photos"]: #optional, any number
             InspectionPhoto.objects.create(inspection=inspection, image=image)
+        # the product page shows the consignment's details, so copy the inspector's corrections onto it
+        consignment = self.consignment
+        consignment.brand = inspection.brand
+        consignment.model_name = inspection.model_name
+        consignment.serial_number = inspection.serial_number
+        consignment.specs_answers = inspection.specs_answers
+        consignment.save(update_fields=["brand", "model_name", "serial_number", "specs_answers"])
         return inspection
 
 
@@ -219,3 +274,90 @@ class PhotoUpdateForm(forms.ModelForm):
         for image in self.cleaned_data["other_photos"]:
             InspectionPhoto.objects.create(inspection=inspection, image=image)
         return inspection
+
+
+class ProductDetailsForm(forms.Form):
+    # what the product page shows about a listed item; price and grade stay as agreed and inspected
+    brand = forms.CharField(max_length=50)
+    model_name = forms.CharField(max_length=100)
+    notes = forms.CharField(
+        label="Inspector description", required=False, widget=forms.Textarea(attrs={"rows": 4}),
+        help_text="Shown on the product page under Inspector description.",
+    )
+
+    def __init__(self, consignment, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.consignment = consignment
+        self.fields["brand"].initial = consignment.brand
+        self.fields["model_name"].initial = consignment.model_name
+        self.fields["notes"].initial = consignment.inspection.notes
+        for name, kind in consignment.category.category_spec.items(): #one field per spec, like SellForm
+            field = spec_field(name, kind)
+            field.initial = consignment.specs_answers.get(name)
+            self.fields[f"spec_{name}"] = field
+
+    def save(self):
+        consignment = self.consignment
+        inspection = consignment.inspection
+        brand = self.cleaned_data["brand"].lower() #lowercase, the same as SellForm saves them
+        model_name = self.cleaned_data["model_name"].lower()
+        specs = {name: self.cleaned_data[f"spec_{name}"] for name in consignment.category.category_spec}
+        for item in (consignment, inspection): #the product page reads the consignment, staff pages the inspection
+            item.brand = brand
+            item.model_name = model_name
+            item.specs_answers = specs
+        inspection.notes = self.cleaned_data["notes"]
+        consignment.save(update_fields=["brand", "model_name", "specs_answers"])
+        inspection.save(update_fields=["brand", "model_name", "specs_answers", "notes"])
+        return consignment
+
+
+class PricingSettingForm(forms.ModelForm): #the manager's business rules (one row, see PricingSetting.get)
+    commission_percent = forms.DecimalField(
+        label="Commission (%)", min_value=0, max_value=100, decimal_places=1,
+        help_text="Taken from each sale. Applies to new quotes; agreed quotes keep their rate.",
+    )
+    early_withdrawal_percent = forms.DecimalField(
+        label="Early withdrawal fee (%)", min_value=0, max_value=100, decimal_places=1,
+        help_text="Charged on the agreed price when a seller withdraws a listed item early.",
+    )
+
+    class Meta:
+        model = PricingSetting
+        fields = (
+            "listing_days",
+            "decision_days",
+            "storage_fee_per_week",
+            "return_days",
+            "warranty_days_a",
+            "warranty_days_b",
+            "warranty_days_c",
+        )
+        labels = {
+            "listing_days": "Listing period (days)",
+            "decision_days": "Days a seller has to decide on an expired listing",
+            "storage_fee_per_week": "Storage fee per week ($)",
+            "return_days": "Return window (days)",
+            "warranty_days_a": "Warranty for grade A (days)",
+            "warranty_days_b": "Warranty for grade B (days)",
+            "warranty_days_c": "Warranty for grade C (days)",
+        }
+        help_texts = {
+            "listing_days": "Applies to items listed from now on.",
+            "return_days": "Applies to new orders; existing orders keep the days saved at checkout.",
+            "warranty_days_a": "Applies to new orders; existing orders keep the days saved at checkout.",
+        }
+
+    field_order = ("commission_percent", "early_withdrawal_percent")  # the rates first, then the Meta fields
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["commission_percent"].initial = self.instance.commission_rate * 100 #stored as 0.15, shown as 15
+        self.fields["early_withdrawal_percent"].initial = self.instance.early_withdrawal_fee * 100
+
+    def save(self):
+        setting = super().save(commit=False)
+        setting.commission_rate = self.cleaned_data["commission_percent"] / 100
+        setting.early_withdrawal_fee = self.cleaned_data["early_withdrawal_percent"] / 100
+        setting.save()
+        return setting

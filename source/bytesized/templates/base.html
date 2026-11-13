@@ -59,18 +59,48 @@
             {% if user.is_authenticated and user.is_staff_role %}
                 {% with view=request.resolver_match.view_name %}
                     <a href="{% url 'accounts:staff_home' %}"
-                       {% if view == 'accounts:staff_home' or view == 'consignments:inspect' %}class="active"{% endif %}>Staff home</a>
+                       {% if view == 'accounts:staff_home' %}class="active"{% endif %}>Staff home</a>
+                    {% if user.is_manager %}
+                        <a href="{% url 'accounts:business_stats' %}"
+                           {% if view == 'accounts:business_stats' %}class="active"{% endif %}>Dashboard</a>
+                    {% endif %}
+                    {% if user.can_deliver %}
+                        <a href="{% url 'consignments:handovers' %}"
+                           {% if view == 'consignments:handovers' %}class="active"{% endif %}>Handovers</a>
+                        <a href="{% url 'consignments:retrievals' %}"
+                           {% if view == 'consignments:retrievals' %}class="active"{% endif %}>Retrieval in store</a>
+                    {% endif %}
+                    {% if user.can_inspect %}
+                        <a href="{% url 'consignments:inspections' %}"
+                           {% if view == 'consignments:inspections' or view == 'consignments:inspect' %}class="active"{% endif %}>Inspections</a>
+                    {% endif %}
                     {% if user.can_deliver or user.can_inspect %}
                         <a href="{% url 'catalogue:staff_orders' %}"
                            {% if view == 'catalogue:staff_orders' %}class="active"{% endif %}>Orders to fulfil</a>
                     {% endif %}
+                    {% if user.can_deliver or user.can_support %}
+                        <a href="{% url 'catalogue:staff_returns' %}"
+                           {% if view == 'catalogue:staff_returns' %}class="active"{% endif %}>Returns</a>
+                    {% endif %}
                     {% if user.can_support %}
+                        <a href="{% url 'catalogue:staff_claims' %}"
+                           {% if view == 'catalogue:staff_claims' or view == 'catalogue:review_claim' %}class="active"{% endif %}>Warranty claims</a>
                         <a href="{% url 'consignments:reminders' %}"
                            {% if view == 'consignments:reminders' %}class="active"{% endif %}>Sellers to message</a>
                     {% endif %}
-                    {% if user.is_manager %}
+                    {% if user.can_inspect %}
                         <a href="{% url 'consignments:manage_photos' %}"
-                           {% if view == 'consignments:manage_photos' or view == 'consignments:update_photos' %}class="active"{% endif %}>Product photos</a>
+                           {% if view == 'consignments:manage_photos' or view == 'consignments:update_photos' %}class="active"{% endif %}>Listed products</a>
+                    {% endif %}
+                    {% if user.is_manager %}
+                        <a href="{% url 'consignments:payouts' %}"
+                           {% if view == 'consignments:payouts' %}class="active"{% endif %}>Payouts</a>
+                        <a href="{% url 'consignments:business_rules' %}"
+                           {% if view == 'consignments:business_rules' %}class="active"{% endif %}>Business rules</a>
+                        <a href="{% url 'catalogue:staff_banners' %}"
+                           {% if view == 'catalogue:staff_banners' %}class="active"{% endif %}>Homepage banners</a>
+                        <a href="{% url 'accounts:ml_models' %}"
+                           {% if view == 'accounts:ml_models' %}class="active"{% endif %}>ML models</a>
                     {% endif %}
                     <a href="{% url 'catalogue:home' %}"
                        {% if view == 'catalogue:home' %}class="active"{% endif %}>View catalogue</a>
@@ -118,27 +148,64 @@
                 <h3>Byte Sized Tech</h3>
                 <p>Certified pre-owned computer parts. Consign what you no longer need, and buy inspected parts from other members at a fair price.</p>
             </div>
-            <div>
-                <h3>Explore</h3>
-                <ul>
-                    <li><a href="{% url 'catalogue:home' %}">Catalogue</a></li>
-                    <li><a href="{% url 'consignments:my_product' %}">Sell your parts</a></li>
-                    <li><a href="{% url 'catalogue:orders' %}">Track an order</a></li>
-                    <li><a href="{% url 'catalogue:help' %}">Help</a></li>
-                </ul>
-            </div>
-            <div>
-                <h3>Account</h3>
-                <ul>
-                    {% if user.is_authenticated %}
-                        <li><a href="{% url 'accounts:customer_profile' %}">Profile</a></li>
-                    {% else %}
-                        <li><a href="{% url 'accounts:customer_login' %}">Log In</a></li>
-                        <li><a href="{% url 'accounts:customer_signup' %}">Register</a></li>
-                    {% endif %}
-                    <li><a href="{% url 'accounts:staff_login' %}">Staff login</a></li>
-                </ul>
-            </div>
+            {% if user.is_authenticated and user.is_staff_role %}
+                <div>
+                    <h3>Your work</h3>
+                    <ul>
+                        <li><a href="{% url 'accounts:staff_home' %}">Staff home</a></li>
+                        {% if user.can_deliver %}
+                        <li><a href="{% url 'consignments:handovers' %}">Handovers</a></li>
+                        <li><a href="{% url 'consignments:retrievals' %}">Retrieval in store</a></li>
+                        {% endif %}
+                        {% if user.can_inspect %}
+                        <li><a href="{% url 'consignments:inspections' %}">Inspections</a></li>
+                        {% endif %}
+                        {% if user.can_deliver or user.can_inspect %}
+                        <li><a href="{% url 'catalogue:staff_orders' %}">Orders to fulfil</a></li>
+                        {% endif %}
+                        {% if user.can_deliver or user.can_support %}
+                        <li><a href="{% url 'catalogue:staff_returns' %}">Returns</a></li>
+                        {% endif %}
+                        {% if user.can_support %}
+                        <li><a href="{% url 'catalogue:staff_claims' %}">Warranty claims</a></li>
+                        <li><a href="{% url 'consignments:reminders' %}">Sellers to message</a></li>
+                        {% endif %}
+                        {% if user.can_inspect %}
+                        <li><a href="{% url 'consignments:manage_photos' %}">Listed products</a></li>
+                        {% endif %}
+                    </ul>
+                </div>
+                <div>
+                    <h3>Signed in</h3>
+                    <ul>
+                        <li>{{ user.username }} ({{ user.get_role_display }})</li>
+                        {% if user.is_manager %}<li><a href="{% url 'accounts:business_stats' %}">Dashboard</a></li>{% endif %}
+                        <li><a href="{% url 'catalogue:home' %}">View catalogue</a></li>
+                    </ul>
+                </div>
+            {% else %}
+                <div>
+                    <h3>Explore</h3>
+                    <ul>
+                        <li><a href="{% url 'catalogue:home' %}">Catalogue</a></li>
+                        <li><a href="{% url 'consignments:my_product' %}">Sell your parts</a></li>
+                        <li><a href="{% url 'catalogue:orders' %}">Track an order</a></li>
+                        <li><a href="{% url 'catalogue:help' %}">Help</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3>Account</h3>
+                    <ul>
+                        {% if user.is_authenticated %}
+                            <li><a href="{% url 'accounts:customer_profile' %}">Profile</a></li>
+                        {% else %}
+                            <li><a href="{% url 'accounts:customer_login' %}">Log In</a></li>
+                            <li><a href="{% url 'accounts:customer_signup' %}">Register</a></li>
+                        {% endif %}
+                        <li><a href="{% url 'accounts:staff_login' %}">Staff login</a></li>
+                    </ul>
+                </div>
+            {% endif %}
         </div>
         <div class="site-footer__bottom">
             &copy; {% now "Y" %} Byte Sized Tech. All rights reserved.
