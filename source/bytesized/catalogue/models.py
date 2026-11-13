@@ -230,7 +230,6 @@ class ReturnRequest(models.Model):
     STATUS_CHOICES = [
         ("arranging", "Arranging collection date / delivery to store"),
         ("collected", "Collected"),
-        ("received", "Received by us"),
         ("paid", "Refunded"),
     ]
     METHOD_CHOICES = [
@@ -252,18 +251,6 @@ class ReturnRequest(models.Model):
     collected_at = models.DateTimeField(null=True, blank=True) #the "returned on" date, set when collected
     refunded_at = models.DateTimeField(null=True, blank=True) #set when paid
 
-    def mark_received(self):
-        # the company has the item back (after the delivery man brings it, or the buyer drops it off):
-        # it goes straight back on sale. All or nothing.
-        if self.status not in ("arranging", "collected"):
-            raise ValidationError("return is not waiting to be received")
-        with transaction.atomic():
-            self.status = "received"
-            if self.collected_at is None:
-                self.collected_at = timezone.now()
-            self.save(update_fields=["status", "collected_at"])
-            self.order.product.consignment.relist_after_return()
-
     def mark_collected(self):
         # delivery staff picked it up from the buyer, or the buyer dropped it off at the store
         if self.status != "arranging":
@@ -276,9 +263,12 @@ class ReturnRequest(models.Model):
         # support staff paid the buyer back, only once the item is back with us
         if self.status != "collected":
             raise ValidationError("return has not been collected yet")
-        self.status = "paid"
-        self.refunded_at = timezone.now()
-        self.save(update_fields=["status", "refunded_at"])
+        # the item is back with us and the buyer is paid, so the same listing goes on sale again. All or nothing.
+        with transaction.atomic():
+            self.status = "paid"
+            self.refunded_at = timezone.now()
+            self.save(update_fields=["status", "refunded_at"])
+            self.order.product.consignment.relist_after_return()
 
 
 class WarrantyClaim(models.Model):

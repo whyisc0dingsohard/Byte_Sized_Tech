@@ -146,12 +146,12 @@ RETURNS = {
     # aisha, delivered 2 days ago: pickup at her address booked for 3 days from now (5 days after delivery), still arranging
     "demo-016": {"reason": "faulty", "details": "Side panel does not close properly.", "method": "pickup",
                  "requested": 1, "scheduled": 5, "collected": None, "refunded": None},
-    # wei_ming bought jason's demo-049 3 days ago and returned it: we received it, so it is relisted
+    # wei_ming bought jason's demo-049 3 days ago and returned it: collected, refund not paid yet
     "demo-049": {"reason": "changed_mind", "details": "", "method": "dropoff",
-                 "requested": 1, "scheduled": None, "collected": 2, "received": True, "refunded": None},
-    # jason, delivered 20 days ago: dropped off at the store and received, refund not paid yet (so relisted)
+                 "requested": 1, "scheduled": None, "collected": 2, "refunded": None},
+    # jason, delivered 20 days ago: dropped off at the store and refunded, so it is relisted
     "demo-042": {"reason": "not_as_described", "details": "", "method": "dropoff",
-                 "requested": 2, "scheduled": None, "collected": 4, "received": True, "refunded": None},
+                 "requested": 2, "scheduled": None, "collected": 4, "refunded": 5},
     # jason, delivered 200 days ago: picked up from his address and refunded
     "demo-043": {"reason": "changed_mind", "details": "", "method": "pickup",
                  "requested": 1, "scheduled": 3, "collected": 3, "refunded": 5},
@@ -274,12 +274,12 @@ class Command(BaseCommand):
                     timezone.localtime(delivered).date() + timedelta(days=spec["scheduled"])
                     if spec["scheduled"] else None
                 ),
-                status="paid" if refunded else "received" if spec.get("received") else "collected" if collected else "arranging",
+                status="paid" if refunded else "collected" if collected else "arranging",
                 requested_at=delivered + timedelta(days=spec["requested"]),
                 collected_at=delivered + timedelta(days=collected) if collected else None,
                 refunded_at=delivered + timedelta(days=refunded) if refunded else None,
             )
-            if refunded or spec.get("received"):  # we have the item back, so it goes on sale again
+            if refunded:  # refunded, so we have the item back, so it goes on sale again
                 order.product.consignment.relist_after_return()
             self.stdout.write(f"created return: {serial}")
 

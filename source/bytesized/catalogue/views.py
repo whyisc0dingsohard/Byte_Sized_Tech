@@ -284,7 +284,7 @@ def completed_sales(user):
         Consignment.objects.filter(seller=user)
         .filter(
             Q(status__in=("sold", "paid"))
-            | Q(status="listed", product__orders__return_request__status__in=("received", "paid"))
+            | Q(status="listed", product__orders__return_request__status="paid")
         )
         .select_related("inspection", "product")
         .prefetch_related("product__orders__return_request")

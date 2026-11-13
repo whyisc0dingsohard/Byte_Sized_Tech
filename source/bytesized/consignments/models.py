@@ -257,7 +257,7 @@ class Consignment(models.Model):
             return "paid"
         order = self.product.order
         return_request = getattr(order, "return_request", None)
-        if return_request is not None and return_request.status in ("received", "paid"):
+        if return_request is not None and return_request.status == "paid":
             return "returned"
         if return_request is not None or order.status != "delivered" or timezone.now() < order.return_window_ends:
             return "waiting"
@@ -348,7 +348,7 @@ class Consignment(models.Model):
     def relisted_after_return(self):
         # true while this listing is a relisting of an item a buyer returned
         return self.status == "listed" and any(
-            getattr(order, "return_request", None) is not None and order.return_request.status in ("received", "paid")
+            getattr(order, "return_request", None) is not None and order.return_request.status == "paid"
             for order in self.product.orders.all()
         )
 
