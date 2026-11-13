@@ -20,7 +20,7 @@
 
             {% if not user.is_staff_role %}  {# staff use their own pages, not the shop search #}
             <form class="header-search" method="get" action="{% url 'catalogue:search' %}" data-suggest-url="{% url 'catalogue:search_suggestions' %}">
-                {% if request.GET.category %}<input type="hidden" name="category" value="{{ request.GET.category }}">{% endif %} {# searching from a category page stays in that category #}
+                {% if request.resolver_match.view_name == 'catalogue:search' and request.GET.category %}<input type="hidden" name="category" value="{{ request.GET.category }}">{% endif %} {# searching from a category page stays in that category #}
                 <input type="search" name="query" placeholder="Search products" autocomplete="off" aria-label="Search products" value="{{ request.GET.query }}">
                 <button type="submit" aria-label="Search">Search</button>
                 <div class="header-search__dropdown" hidden></div>
@@ -55,77 +55,77 @@
 
     <div class="layout">
         <div class="side-column">
-        <nav class="sidebar" aria-label="Main navigation">
-            {% if user.is_authenticated and user.is_staff_role %}
-                {% with view=request.resolver_match.view_name %}
-                    <a href="{% url 'accounts:staff_home' %}"
-                       {% if view == 'accounts:staff_home' %}class="active"{% endif %}>Staff home</a>
-                    {% if user.is_manager %}
-                        <a href="{% url 'accounts:business_stats' %}"
-                           {% if view == 'accounts:business_stats' %}class="active"{% endif %}>Dashboard</a>
-                    {% endif %}
-                    {% if user.can_deliver %}
-                        <a href="{% url 'consignments:handovers' %}"
-                           {% if view == 'consignments:handovers' %}class="active"{% endif %}>Handovers</a>
-                        <a href="{% url 'consignments:retrievals' %}"
-                           {% if view == 'consignments:retrievals' %}class="active"{% endif %}>Retrieval in store</a>
-                    {% endif %}
-                    {% if user.can_inspect %}
-                        <a href="{% url 'consignments:inspections' %}"
-                           {% if view == 'consignments:inspections' or view == 'consignments:inspect' %}class="active"{% endif %}>Inspections</a>
-                    {% endif %}
-                    {% if user.can_deliver or user.can_inspect %}
-                        <a href="{% url 'catalogue:staff_orders' %}"
-                           {% if view == 'catalogue:staff_orders' %}class="active"{% endif %}>Orders to fulfil</a>
-                    {% endif %}
-                    {% if user.can_deliver or user.can_support %}
-                        <a href="{% url 'catalogue:staff_returns' %}"
-                           {% if view == 'catalogue:staff_returns' %}class="active"{% endif %}>Returns</a>
-                    {% endif %}
-                    {% if user.can_support %}
-                        <a href="{% url 'catalogue:staff_claims' %}"
-                           {% if view == 'catalogue:staff_claims' or view == 'catalogue:review_claim' %}class="active"{% endif %}>Warranty claims</a>
-                        <a href="{% url 'consignments:reminders' %}"
-                           {% if view == 'consignments:reminders' %}class="active"{% endif %}>Sellers to message</a>
-                    {% endif %}
-                    {% if user.can_inspect %}
-                        <a href="{% url 'consignments:manage_photos' %}"
-                           {% if view == 'consignments:manage_photos' or view == 'consignments:update_photos' %}class="active"{% endif %}>Listed products</a>
-                    {% endif %}
-                    {% if user.is_manager %}
-                        <a href="{% url 'consignments:payouts' %}"
-                           {% if view == 'consignments:payouts' %}class="active"{% endif %}>Payouts</a>
-                        <a href="{% url 'consignments:business_rules' %}"
-                           {% if view == 'consignments:business_rules' %}class="active"{% endif %}>Business rules</a>
-                        <a href="{% url 'catalogue:staff_banners' %}"
-                           {% if view == 'catalogue:staff_banners' %}class="active"{% endif %}>Homepage banners</a>
-                        <a href="{% url 'accounts:ml_models' %}"
-                           {% if view == 'accounts:ml_models' %}class="active"{% endif %}>ML models</a>
-                    {% endif %}
+            <nav class="sidebar" aria-label="Main navigation">
+                {% if user.is_authenticated and user.is_staff_role %}
+                    {% with view=request.resolver_match.view_name %}
+                        <a href="{% url 'accounts:staff_home' %}"
+                           {% if view == 'accounts:staff_home' %}class="active"{% endif %}>Staff home</a>
+                        {% if user.is_manager %}
+                            <a href="{% url 'accounts:business_stats' %}"
+                               {% if view == 'accounts:business_stats' %}class="active"{% endif %}>Dashboard</a>
+                        {% endif %}
+                        {% if user.can_deliver %}
+                            <a href="{% url 'consignments:handovers' %}"
+                               {% if view == 'consignments:handovers' %}class="active"{% endif %}>Handovers</a>
+                            <a href="{% url 'consignments:retrievals' %}"
+                               {% if view == 'consignments:retrievals' %}class="active"{% endif %}>Retrieval in store</a>
+                        {% endif %}
+                        {% if user.can_inspect %}
+                            <a href="{% url 'consignments:inspections' %}"
+                               {% if view == 'consignments:inspections' or view == 'consignments:inspect' %}class="active"{% endif %}>Inspections</a>
+                        {% endif %}
+                        {% if user.can_deliver or user.can_inspect %}
+                            <a href="{% url 'catalogue:staff_orders' %}"
+                               {% if view == 'catalogue:staff_orders' %}class="active"{% endif %}>Orders to fulfil</a>
+                        {% endif %}
+                        {% if user.can_deliver or user.can_support %}
+                            <a href="{% url 'catalogue:staff_returns' %}"
+                               {% if view == 'catalogue:staff_returns' %}class="active"{% endif %}>Returns</a>
+                        {% endif %}
+                        {% if user.can_support %}
+                            <a href="{% url 'catalogue:staff_claims' %}"
+                               {% if view == 'catalogue:staff_claims' or view == 'catalogue:review_claim' %}class="active"{% endif %}>Warranty claims</a>
+                            <a href="{% url 'consignments:reminders' %}"
+                               {% if view == 'consignments:reminders' %}class="active"{% endif %}>Sellers to message</a>
+                        {% endif %}
+                        {% if user.can_inspect %}
+                            <a href="{% url 'consignments:manage_photos' %}"
+                               {% if view == 'consignments:manage_photos' or view == 'consignments:update_photos' %}class="active"{% endif %}>Listed products</a>
+                        {% endif %}
+                        {% if user.is_manager %}
+                            <a href="{% url 'consignments:payouts' %}"
+                               {% if view == 'consignments:payouts' %}class="active"{% endif %}>Payouts</a>
+                            <a href="{% url 'consignments:business_rules' %}"
+                               {% if view == 'consignments:business_rules' %}class="active"{% endif %}>Business rules</a>
+                            <a href="{% url 'catalogue:staff_banners' %}"
+                               {% if view == 'catalogue:staff_banners' %}class="active"{% endif %}>Homepage banners</a>
+                            <a href="{% url 'accounts:ml_models' %}"
+                               {% if view == 'accounts:ml_models' %}class="active"{% endif %}>ML models</a>
+                        {% endif %}
+                        <a href="{% url 'catalogue:home' %}"
+                           {% if view == 'catalogue:home' %}class="active"{% endif %}>View catalogue</a>
+                    {% endwith %}
+                {% else %}
                     <a href="{% url 'catalogue:home' %}"
-                       {% if view == 'catalogue:home' %}class="active"{% endif %}>View catalogue</a>
-                {% endwith %}
-            {% else %}
-                <a href="{% url 'catalogue:home' %}"
-                   {% if request.resolver_match.view_name == 'catalogue:home' or request.GET.category %}class="active"{% endif %}>Catalogue</a>
-                <a href="{% url 'catalogue:orders' %}"
-                   {% if request.resolver_match.view_name == 'catalogue:orders' %}class="active"{% endif %}>My Orders</a>
-                <a href="{% url 'consignments:my_product' %}"
-                   {% if request.resolver_match.app_name == 'consignments' %}class="active"{% endif %}>My Products</a>
-                <a href="{% url 'catalogue:history' %}"
-                   {% if 'history' in request.resolver_match.view_name %}class="active"{% endif %}>View History</a>
-            {% endif %}
-        </nav>
-
-        {% if menu_categories and not user.is_staff_role %} {# only the home and search views pass this list; one link per category #}
-            <nav class="sidebar" aria-label="Browse by category">
-                <h2 class="sidebar__heading">Browse by category</h2>
-                {% for category in menu_categories %}
-                    <a href="{% url 'catalogue:search' %}?category={{ category.pk }}"
-                       {% if request.GET.category == category.pk|stringformat:'s' %}class="active"{% endif %}>{{ category.name }}</a>
-                {% endfor %}
+                       {% if request.resolver_match.view_name == 'catalogue:home' or request.resolver_match.view_name == 'catalogue:search' and request.GET.category %}class="active"{% endif %}>Catalogue</a>
+                    <a href="{% url 'catalogue:orders' %}"
+                       {% if request.resolver_match.view_name == 'catalogue:orders' %}class="active"{% endif %}>My Orders</a>
+                    <a href="{% url 'consignments:my_product' %}"
+                       {% if request.resolver_match.app_name == 'consignments' %}class="active"{% endif %}>My Products</a>
+                    <a href="{% url 'catalogue:history' %}"
+                       {% if 'history' in request.resolver_match.view_name %}class="active"{% endif %}>View History</a>
+                {% endif %}
             </nav>
-        {% endif %}
+
+            {% if menu_categories and not user.is_staff_role %} {# only the home and search views pass this list; one link per category #}
+                <nav class="sidebar" aria-label="Browse by category">
+                    <h2 class="sidebar__heading">Browse by category</h2>
+                    {% for category in menu_categories %}
+                        <a href="{% url 'catalogue:search' %}?category={{ category.pk }}"
+                           {% if request.GET.category == category.pk|stringformat:'s' %}class="active"{% endif %}>{{ category.name }}</a>
+                    {% endfor %}
+                </nav>
+            {% endif %}
         </div>
 
         <main class="content">

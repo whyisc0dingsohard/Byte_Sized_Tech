@@ -252,8 +252,8 @@ def add_to_wishlist(request, pk):
 @login_required
 @require_POST
 def remove_from_wishlist(request, pk):
-    user_wishlist, _ = Wishlist.objects.get_or_create(user=request.user)
-    product = user_wishlist.products.filter(pk=pk).first()
+    user_wishlist = Wishlist.objects.filter(user=request.user).first()
+    product = user_wishlist.products.filter(pk=pk).first() if user_wishlist else None
     if product is None:
         messages.info(request, "Item was already removed from your wishlist.")
     else:
