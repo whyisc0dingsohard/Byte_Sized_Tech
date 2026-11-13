@@ -307,6 +307,9 @@ def return_request(request, pk):
     if hasattr(order, "return_request"):
         messages.info(request, "You have already requested a return for this order.")
         return redirect("catalogue:history")
+    if hasattr(order, "warranty_claim"):
+        messages.error(request, "A return cannot be requested on an order with a warranty claim.")
+        return redirect("catalogue:history")
 
     form = ReturnRequestForm(request.POST or None, order=order)
     if request.method == "POST" and form.is_valid():
@@ -650,7 +653,9 @@ def update_banner(request, pk):
 @require_POST
 def move_banner(request, pk, direction):
     banners = list(Banner.objects.all())
-    index = next(i for i, banner in enumerate(banners) if banner.pk == pk)
+    index = next((i for i, banner in enumerate(banners) if banner.pk == pk), None)
+    if index is None:  # the slide was already removed
+        return redirect("catalogue:staff_banners")
     other = index - 1 if direction == "up" else index + 1
     if 0 <= other < len(banners):  # swap with the slide before or after it
         banners[index], banners[other] = banners[other], banners[index]

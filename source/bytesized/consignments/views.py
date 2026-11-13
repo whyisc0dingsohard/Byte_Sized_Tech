@@ -20,7 +20,7 @@ def sell(request):
     category_id = request.GET.get("category")
     category = (
         get_object_or_404(Category, pk=category_id)
-        if category_id
+        if category_id and category_id.isdigit() #anything else in the URL just shows the category list
         else None
     )
 
@@ -154,7 +154,7 @@ def my_product(request):
             else:
                 messages.error(request, "Invalid product action.")
         except ValidationError as error:
-            messages.error(request, str(error))
+            messages.error(request, error.messages[0])
         return redirect("consignments:my_product")
 
     # lower number = shown nearer the top; later stages of the selling flow sit lower down
