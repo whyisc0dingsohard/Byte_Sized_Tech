@@ -3,22 +3,47 @@
 {% block title %}Inspect consignment {{ consignment.pk }}{% endblock %}
 
 {% block content %}
-    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
-    <h1>Inspect consignment {{ consignment.pk }}</h1>
+    <a class="back-link" href="{% url 'consignments:inspections' %}">&larr; Inspections</a>
+    <h1>Inspect: {{ consignment.brand|upper }} {{ consignment.model_name }}</h1>
 
-    <h2>What the seller told us</h2>
     <dl class="staff-details">
         <dt>Seller</dt><dd>{{ consignment.seller.username }}</dd>
-        <dt>Item</dt><dd>{{ consignment.brand|upper }} {{ consignment.model_name }} ({{ consignment.category }})</dd>
-        <dt>Serial number</dt><dd>{{ consignment.serial_number }}</dd>
-        <dt>Suggested price</dt><dd>${{ consignment.suggested_price }}</dd>
+        <dt>Category</dt><dd>{{ consignment.category }}</dd>
+        <dt>Suggested price (ML)</dt><dd>${{ consignment.suggested_price }}</dd>
         <dt>Agreed price</dt><dd>${{ consignment.agreed_price }}</dd>
     </dl>
 
-    <h2>Inspection</h2>
-    <form class="staff-form" method="post" enctype="multipart/form-data">
+    <form class="staff-form staff-form--wide" method="post" enctype="multipart/form-data">
         {% csrf_token %}
-        {{ form.as_p }}
+        {{ form.non_field_errors }}
+
+        <h2>Item</h2>
+        <div class="form-grid">
+            {% for field in form.item_fields %}<div>{{ field.as_field_group }}</div>{% endfor %}
+        </div>
+
+        <h2>Specs</h2>
+        <p class="muted">Check each one against the item. Change it if the seller got it wrong.</p>
+        <div class="form-grid">
+            {% for field in form.spec_fields %}<div>{{ field.as_field_group }}</div>{% endfor %}
+        </div>
+
+        <h2>Condition</h2>
+        <div class="form-grid">
+            {% for field in form.condition_fields %}<div>{{ field.as_field_group }}</div>{% endfor %}
+        </div>
+
+        <h2>Result</h2>
+        <p class="muted">Fail sends it back to the seller. A price below ${{ consignment.agreed_price }} asks the seller to accept it. Otherwise it is listed straight away.</p>
+        <div class="form-grid">
+            {% for field in form.result_fields %}<div{% if field.name == "notes" %} class="form-grid__wide"{% endif %}>{{ field.as_field_group }}</div>{% endfor %}
+        </div>
+
+        <h2>Photos</h2>
+        <div class="form-grid">
+            {% for field in form.photo_fields %}<div>{{ field.as_field_group }}</div>{% endfor %}
+        </div>
+
         <button type="submit">Save inspection</button>
     </form>
 {% endblock %}

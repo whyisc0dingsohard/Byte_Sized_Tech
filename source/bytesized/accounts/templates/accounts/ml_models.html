@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Machine learning models{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Machine learning models</h1>
+
+    <section class="staff-section">
+        <h2>Price model</h2>
+        <p class="muted">Suggests a price when a seller describes their item (the quote page) and shows inspectors the suggested price.</p>
+        <div class="staff-tiles">
+            <div class="staff-tile"><span class="staff-tile__count">${{ price_model.mae }}</span><span class="staff-tile__label">Average error on unseen items</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ price_model.r2 }}</span><span class="staff-tile__label">R² (1.0 is perfect)</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{{ quotes_made }}</span><span class="staff-tile__label">Price suggestions made</span></div>
+        </div>
+        <div class="staff-card">
+            <table>
+                <tbody>
+                    <tr><th>Algorithm</th><td>{{ price_model.algorithm }}</td></tr>
+                    <tr><th>Trained on</th><td>{{ price_model.rows }} synthetic listings, {{ price_model.features }} features (category, brand, specs and condition)</td></tr>
+                    <tr><th>Tested on</th><td>{{ price_model.test_rows }} listings the model never saw during training</td></tr>
+                    <tr><th>Model file saved</th><td>{{ price_model.trained_at|date:"j M Y, g:i A" }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="staff-section">
+        <h2>Recommendation model</h2>
+        <p class="muted">Picks the products in each customer's "Recommended for you" row on the catalogue.</p>
+        <div class="staff-card">
+            {% if rec_model %}
+                <table>
+                    <tbody>
+                        <tr><th>Algorithm</th><td>{{ rec_model.algorithm }}</td></tr>
+                        <tr><th>Last trained</th><td>{{ rec_model.trained_at|date:"j M Y, g:i A" }}</td></tr>
+                        <tr><th>Trained on</th><td>{{ rec_model.rows }} rows from {{ rec_model.shoppers }} {{ rec_model.data }} shoppers</td></tr>
+                        <tr><th>Test hit rate</th><td>{% widthratio rec_model.hit_rate 1 100 %}% (best rule without ML: {% widthratio rec_model.baseline_hit_rate 1 100 %}%)</td></tr>
+                        <tr><th>Browsing events logged</th><td>{{ events_logged }} ({{ rec_model.new_events }} since last trained)</td></tr>
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="empty-state">Not trained yet. Run <code>python ml/training/train_rec_model.py</code> from source/bytesized.</p>
+            {% endif %}
+        </div>
+        <form method="post" action="{% url 'accounts:retrain_model' %}">
+            {% csrf_token %}
+            <p>
+                <button type="submit">Retrain now</button>
+                <span class="history-note">Uses the logged browsing events. Takes a few seconds. The new model is only kept if it scores at least as well on shoppers it has not seen.</span>
+            </p>
+        </form>
+    </section>
+{% endblock %}

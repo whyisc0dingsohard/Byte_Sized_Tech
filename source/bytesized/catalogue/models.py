@@ -339,3 +339,31 @@ class BrowsingEvent(models.Model):
             price=product.price,
             discount_percent=product.discount_percent,
         )
+
+
+class Banner(models.Model):
+    # One slide of the banner at the top of the catalogue page. The manager adds, removes,
+    # reorders and replaces them; the page shows them in position order.
+    WIDTH, HEIGHT = 2000, 700  # the shape every banner image must have (about 20 : 7), so slides line up
+    RATIO_TOLERANCE = 0.03     # 3%: a few pixels off is fine, a different shape is not
+
+    image = models.ImageField(upload_to="banners/")
+    alt_text = models.CharField(
+        "Description", max_length=150,
+        help_text="What the banner says, for screen readers and if the image fails to load.",
+    )
+    position = models.PositiveIntegerField(default=0)  # 1 = first slide
+
+    class Meta:
+        ordering = ["position", "pk"]
+
+    def __str__(self):
+        return f"Slide {self.position}: {self.alt_text}"
+
+    @classmethod
+    def renumber(cls):
+        """Number the slides 1, 2, 3 ... in their current order, with no gaps."""
+        for number, banner in enumerate(cls.objects.all(), start=1):
+            if banner.position != number:
+                banner.position = number
+                banner.save(update_fields=["position"])

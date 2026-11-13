@@ -3,7 +3,9 @@ from datetime import datetime, time, timedelta
 from django import forms
 from django.utils import timezone
 
-from .models import ReturnRequest, WarrantyClaim
+from django.core.files.images import get_image_dimensions
+
+from .models import Banner, ReturnRequest, WarrantyClaim
 
 SLOT_STARTS = [10, 12, 14, 16]  # 2-hour slots: 10am-12pm, 12pm-2pm, 2pm-4pm, 4pm-6pm, simulating work hours
 MAX_DAYS_AHEAD = 30  # the latest delivery date allowed, counted from today (about 1 month)
@@ -138,3 +140,33 @@ class ClaimOutcomeForm(forms.Form): #support staff's decision on a warranty clai
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text="Shown to the buyer in Buy History, e.g. what was found and what happens next.",
     )
+
+
+class BannerForm(forms.ModelForm): #the manager adds a slide, or replaces a slide's image or description
+    class Meta:
+        model = Banner
+        fields = ("image", "alt_text")
+        widgets = {"image": forms.FileInput(attrs={"accept": "image/*"})}  # no "clear" box: every slide needs an image
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["image"].help_text = f"Must be {Banner.WIDTH} × {Banner.HEIGHT} px, or the same shape (about 20 : 7)."
+        if self.instance.pk:  # editing a slide: keep its image unless a new one is chosen
+            self.fields["image"].required = False
+
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        if not image or image == self.instance.image:  # no new file, so the current image stays
+            return image
+        width, height = get_image_dimensions(image)
+        if not width or not height:
+            raise forms.ValidationError("That file is not an image.")
+        wanted = Banner.WIDTH / Banner.HEIGHT
+        if abs(width / height - wanted) / wanted > Banner.RATIO_TOLERANCE:
+            raise forms.ValidationError(
+                f"This image is {width} × {height} px. Banners must be the same shape as "
+                f"{Banner.WIDTH} × {Banner.HEIGHT} px (about 20 : 7), so crop it to that shape first."
+            )
+        if width < Banner.WIDTH / 2:
+            raise forms.ValidationError(f"This image is only {width} px wide, so it would look blurry. Use at least {Banner.WIDTH // 2} px.")
+        return image

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Inspections{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Inspections</h1>
+    <p class="muted">Items we have received and not inspected yet, oldest handover first.</p>
+
+    <div class="staff-card">
+        {% if inspections %}
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Item</th><th>Seller</th><th>Category</th><th>Received</th><th>Agreed price</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for consignment in inspections %}
+                        <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.seller.username }}</td>
+                                <td>{{ consignment.category }}</td>
+                                <td>{{ consignment.received_at|date:"j M Y"|default:"-" }}</td>
+                                <td>${{ consignment.agreed_price }}</td>
+                                <td><a class="btn" href="{% url 'consignments:inspect' consignment.pk %}">Inspect</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">Nothing to inspect.</p>
+        {% endif %}
+    </div>
+{% endblock %}

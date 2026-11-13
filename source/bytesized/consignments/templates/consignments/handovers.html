@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Handovers{% endblock %}
+
+{% block content %}
+    <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
+    <h1>Handovers</h1>
+    <p class="muted">Items sellers have agreed to consign. Go and collect the pickups; mark drop-offs received when the seller brings them in.</p>
+
+    <div class="staff-card">
+        {% if handovers %}
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Item</th><th>Seller</th><th>Handover</th><th>When</th><th>Agreed price</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for consignment in handovers %}
+                        <tr>
+                                <td class="muted">{{ consignment.pk }}</td>
+                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>{{ consignment.seller.username }}</td>
+                                <td>
+                                    {% if consignment.handover_method == "pick_up" %}
+                                        <span class="status status--pickup">We collect</span>
+                                        <br><span class="muted">{{ consignment.pickup_address }} {{ consignment.pickup_postal_code }}</span>
+                                    {% else %}
+                                        <span class="status">Seller drops off</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ consignment.handover_day|date:"j M Y" }}<br><span class="muted">{{ consignment.get_handover_timeslot_display }}</span></td>
+                                <td>${{ consignment.agreed_price }}</td>
+                                <td>
+                                    <form method="post" action="{% url 'consignments:mark_received' consignment.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit">{% if consignment.handover_method == "pick_up" %}Mark collected{% else %}Mark received{% endif %}</button>
+                                    </form>
+                                </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty-state">No handovers waiting.</p>
+        {% endif %}
+    </div>
+{% endblock %}

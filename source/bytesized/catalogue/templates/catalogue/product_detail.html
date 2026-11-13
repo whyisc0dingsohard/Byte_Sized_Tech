@@ -37,7 +37,13 @@
                 <p>Condition grade: {{ consignment.inspection.grade }}</p>
             {% endif %}
 
-            {% if not available %}
+            {% if user.is_authenticated and user.is_staff_role %}
+                {% if not available %}
+                    <p><strong>Sold or no longer listed, so it can't be edited.</strong></p>
+                {% elif user.can_inspect %}
+                    <a class="btn" href="{% url 'consignments:update_photos' consignment.pk %}">Edit product</a>
+                {% endif %}
+            {% elif not available %}
                 <p><strong>This product is no longer available.</strong></p>
             {% elif user.is_authenticated %}
                 <form class="buy-buttons" method="post" action="{% url 'catalogue:add_to_cart' product.pk %}">

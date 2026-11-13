@@ -11,7 +11,7 @@ from accounts.models import CustomerProfile
 from catalogue.models import Category
 from ml.predictor import predict_price
 
-from .forms import InspectionForm, PhotoUpdateForm, PricingSettingForm, QuoteForm, RelistForm, SellForm
+from .forms import InspectionForm, PhotoUpdateForm, PricingSettingForm, ProductDetailsForm, QuoteForm, RelistForm, SellForm
 from .models import Consignment, PricingSetting
 
 @login_required
@@ -228,6 +228,36 @@ def withdraw(request, pk):
     )
 
 
+@role_required("delivery")
+def handovers(request):
+    handovers = (
+        Consignment.objects.filter(status="agreed")
+        .select_related("seller")
+        .order_by("handover_day", "handover_timeslot")
+    )
+    return render(request, "consignments/handovers.html", {"handovers": handovers})
+
+
+@role_required("inspector")
+def inspections(request):
+    inspections = (
+        Consignment.objects.filter(status="received")
+        .select_related("seller", "category")
+        .order_by("received_at")
+    )
+    return render(request, "consignments/inspections.html", {"inspections": inspections})
+
+
+@role_required("delivery")
+def retrievals(request):
+    retrievals = (
+        Consignment.objects.filter(status="retrieve_in_store")
+        .select_related("seller__customer_profile")
+        .order_by("pk")
+    )
+    return render(request, "consignments/retrievals.html", {"retrievals": retrievals})
+
+
 @role_required("inspector")
 def inspect(request, pk):
     consignment = get_object_or_404(
@@ -249,8 +279,11 @@ def inspect(request, pk):
                     consignment.save(update_fields=["status"])
                 else:
                     consignment.list_for_sale()
+            if consignment.status == "listed": #show the inspector the new listing, where they can edit it
+                messages.success(request, "Inspection saved. The item is now listed.")
+                return redirect("catalogue:product_detail", pk=consignment.product.pk)
             messages.success(request, "Inspection saved.")
-            return redirect("accounts:staff_home")
+            return redirect("consignments:inspections")
     else:
         form = InspectionForm(consignment)
 
@@ -261,8 +294,9 @@ def inspect(request, pk):
 def mark_received(request, pk):
     consignment = get_object_or_404(Consignment, pk=pk, status="agreed")
     consignment.mark_received()
-    messages.success(request, f"Consignment {consignment.pk} marked as received.")
-    return redirect("accounts:staff_home")
+    verb = "collected from the seller" if consignment.handover_method == "pick_up" else "received"
+    messages.success(request, f"Consignment {consignment.pk} {verb}.")
+    return redirect("consignments:handovers")
 
 @role_required("delivery")
 @require_POST
@@ -270,7 +304,7 @@ def mark_returned(request, pk):
     consignment = get_object_or_404(Consignment, pk=pk, status="retrieve_in_store")
     consignment.mark_returned()
     messages.success(request, f"Consignment {consignment.pk} marked as returned to owner.")
-    return redirect("accounts:staff_home")
+    return redirect("consignments:retrievals")
 
 @role_required("support")
 def reminders(request):
@@ -289,8 +323,8 @@ def mark_reminded(request, pk):
     messages.success(request, f"Seller of consignment {consignment.pk} marked as messaged.")
     return redirect("consignments:reminders")
 
-@manager_required
-def manage_photos(request):
+@role_required("inspector")
+def manage_photos(request): #the listed products staff can edit
     consignments = (
         Consignment.objects
         .filter(status="listed")
@@ -299,22 +333,30 @@ def manage_photos(request):
     )
     return render(request, "consignments/manage_photos.html", {"consignments": consignments})
 
-@manager_required
-def update_photos(request, pk):
-    consignment = get_object_or_404(Consignment, pk=pk, status="listed")
+@role_required("inspector")
+def update_photos(request, pk): #edit a listed product: its details and its photos
+    consignment = get_object_or_404(
+        Consignment.objects.select_related("category", "inspection", "product"),
+        pk=pk,
+        status="listed", #sold or expired items can no longer be edited
+    )
     inspection = consignment.inspection
 
     if request.method == "POST":
-        form = PhotoUpdateForm(request.POST, request.FILES, instance=inspection)
-        if form.is_valid():
+        details_form = ProductDetailsForm(consignment, request.POST)
+        photos_form = PhotoUpdateForm(request.POST, request.FILES, instance=inspection)
+        if details_form.is_valid() and photos_form.is_valid():
             with transaction.atomic():
-                form.save()
-            messages.success(request, f"Photos for consignment {consignment.pk} updated.")
-            return redirect("consignments:manage_photos")
+                details_form.save()
+                photos_form.save()
+            messages.success(request, "Product updated.")
+            return redirect("catalogue:product_detail", pk=consignment.product.pk)
     else:
-        form = PhotoUpdateForm(instance=inspection)
+        details_form = ProductDetailsForm(consignment)
+        photos_form = PhotoUpdateForm(instance=inspection)
 
-    return render(request, "consignments/update_photos.html", {"consignment": consignment, "form": form})
+    return render(request, "consignments/update_photos.html",
+                  {"consignment": consignment, "details_form": details_form, "photos_form": photos_form})
 
 
 @manager_required

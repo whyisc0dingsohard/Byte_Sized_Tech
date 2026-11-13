@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.contrib import messages
@@ -7,12 +7,14 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LogoutView
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import CustomerProfileForm, CustomerSignUpForm
 from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
 from catalogue.models import BrowsingEvent, Order, ReturnRequest, WarrantyClaim
+from ml.predictor import price_model_info
 from ml.recommender import model_info
 from ml.retrain import retrain
 from .decorators import manager_required, staff_required
@@ -97,17 +99,11 @@ def customer_profile(request):
 
 @staff_required
 def staff_home(request):
-    to_return = Consignment.objects.filter(
-        status="retrieve_in_store",
-    ).order_by("handover_day")
-    to_receive = Consignment.objects.filter(
-        status = "agreed"
-    ).order_by("handover_day")
-    to_inspect = Consignment.objects.filter(
-        status = "received"
-    ).order_by("handover_day")
-
-    counts = {
+    counts = { #waiting work for the tiles; each tile opens the page for that job
+        "handovers": Consignment.objects.filter(status="agreed").count(),
+        "pickups": Consignment.objects.filter(status="agreed", handover_method="pick_up").count(),
+        "items_to_inspect": Consignment.objects.filter(status="received").count(),
+        "retrievals": Consignment.objects.filter(status="retrieve_in_store").count(),
         "orders_to_pack": Order.objects.filter(status="paid").count(),
         "orders_to_deliver": Order.objects.filter(status__in=["packed", "delivering"]).count(),
         "sellers_to_message": Consignment.needing_reminder().count(),
@@ -117,47 +113,118 @@ def staff_home(request):
         "listed_products": Consignment.objects.filter(status="listed").count(),
         "payouts_due": len(Consignment.ready_for_payout()),
     }
+    return render(request, "accounts/staff_home.html", {"counts": counts})
 
-    rec_model = model_info()
+
+@manager_required
+def ml_models(request):
+    rec_model = model_info() #summary of the recommendation model, or None if not trained yet
     if rec_model:
         rec_model["trained_at"] = datetime.fromisoformat(rec_model["trained_at"])
         rec_model["new_events"] = BrowsingEvent.objects.filter(created_at__gt=rec_model["trained_at"]).count()
-
-    return render(request,
-                  "accounts/staff_home.html",
-                  {"to_receive": to_receive, "to_inspect": to_inspect, "to_return": to_return, "counts": counts,
-                   "rec_model": rec_model, "events_logged": BrowsingEvent.objects.count()})
+    return render(request, "accounts/ml_models.html", {
+        "rec_model": rec_model,
+        "events_logged": BrowsingEvent.objects.count(),
+        "price_model": price_model_info(),
+        "quotes_made": Consignment.objects.filter(suggested_price__isnull=False).count(),
+    })
 
 
 def _average(numbers):
     return round(sum(numbers) / len(numbers), 1) if numbers else None 
 
 
-@manager_required
-def business_stats(request):
+def _month_start(day, months_back=0):
+    """The first day of the month that is months_back months before day's month."""
+    year, month = day.year, day.month - months_back
+    while month < 1:
+        month += 12
+        year -= 1
+    return day.replace(year=year, month=month, day=1)
 
-    orders = list(Order.objects.select_related("product__consignment", "return_request", "warranty_claim"))
+
+def _change(now, before):
+    """'+25%' style change from last month, or None when last month was 0."""
+    if not before:
+        return None
+    return round((now - before) * 100 / before)
+
+
+@manager_required
+def business_stats(request): #the manager dashboard
+    today = timezone.localdate()
+    this_month, last_month = _month_start(today), _month_start(today, 1)
+
+    # -- sales: an order counts as a sale unless the buyer was refunded (a return, or a warranty refund)
+    orders = list(Order.objects.select_related("product__consignment__category", "return_request", "warranty_claim"))
     def refunded(order):
         claim = getattr(order, "warranty_claim", None)
         return_request = getattr(order, "return_request", None)
         return (return_request is not None and return_request.status == "paid") or (claim is not None and claim.outcome == "refund")
     sales = [order for order in orders if not refunded(order)]
-    sold_consignments = [order.product.consignment for order in sales]
+    def sold_on(order):
+        return timezone.localtime(order.order_at).date()
+    def month_of(orders_list, start, end=None):
+        return [o for o in orders_list if sold_on(o) >= start and (end is None or sold_on(o) < end)]
+    sales_this_month = month_of(sales, this_month)
+    sales_last_month = month_of(sales, last_month, this_month)
+    def revenue(orders_list):
+        return sum((o.product.consignment.agreed_price for o in orders_list), Decimal("0"))
+    def commission(orders_list):
+        return sum((o.product.consignment.commission_amount for o in orders_list), Decimal("0"))
 
-    # -- stock: items on sale right now
+    returns = ReturnRequest.objects.all()
+    claims = WarrantyClaim.objects.all()
+    def in_month(rows, field, start, end=None):
+        rows = rows.filter(**{f"{field}__date__gte": start})
+        return (rows.filter(**{f"{field}__date__lt": end}) if end else rows).count()
+
+    kpis = [ # (label, this month, last month, money?)
+        ("Items sold", len(sales_this_month), len(sales_last_month), False),
+        ("Sales value", revenue(sales_this_month), revenue(sales_last_month), True),
+        ("Commission earned", commission(sales_this_month), commission(sales_last_month), True),
+        ("Returns requested", in_month(returns, "requested_at", this_month), in_month(returns, "requested_at", last_month, this_month), False),
+        ("Warranty claims", in_month(claims, "submitted_at", this_month), in_month(claims, "submitted_at", last_month, this_month), False),
+    ]
+    kpis = [{"label": label, "now": now, "before": before, "money": money, "change": _change(now, before)}
+            for label, now, before, money in kpis]
+
+    # -- chart data (lists of labels and numbers, turned into JSON in the template)
+    days = [today - timedelta(days=n) for n in range(29, -1, -1)] #the last 30 days, oldest first
+    daily = {day: Decimal("0") for day in days}
+    for order in sales:
+        if sold_on(order) in daily:
+            daily[sold_on(order)] += order.product.consignment.agreed_price
+    months = [_month_start(today, n) for n in range(5, -1, -1)] #the last 6 months, oldest first
+    monthly_commission = [float(commission(month_of(sales, start, _month_start(start, -1)))) for start in months]
+    by_category = {}
+    for order in sales:
+        name = order.product.consignment.category.name
+        by_category[name] = by_category.get(name, Decimal("0")) + order.product.consignment.agreed_price
+    by_category = sorted(by_category.items(), key=lambda item: item[1], reverse=True)
+    claim_counts = {"Open": claims.exclude(status="resolved").count()}
+    for value, label in WarrantyClaim.OUTCOME_CHOICES:
+        claim_counts[label] = claims.filter(status="resolved", outcome=value).count()
+    charts = {
+        "daily": {"labels": [day.strftime("%d %b") for day in days], "values": [float(v) for v in daily.values()]},
+        "monthly": {"labels": [start.strftime("%b %Y") for start in months], "values": monthly_commission},
+        "category": {"labels": [name for name, _ in by_category], "values": [float(v) for _, v in by_category]},
+        "stages": {"labels": [label for _, label in Consignment.STATUS_CHOICES],
+                   "values": [Consignment.objects.filter(status=value).count() for value, _ in Consignment.STATUS_CHOICES]},
+        "claims": {"labels": list(claim_counts), "values": list(claim_counts.values())},
+    }
+
+    # -- totals, stock and recommendations (the figures from the old statistics page)
     listed = list(Consignment.objects.filter(status="listed").select_related("product"))
-
-    # -- recommendations: which bought items were opened from "Recommended for you" first
     rec_clicks = BrowsingEvent.objects.filter(event_type="rec_click")
     clicked = set(rec_clicks.values_list("user_id", "product_id"))
     bought_after_click = BrowsingEvent.objects.filter(event_type="purchase").values_list("user_id", "product_id")
     views = BrowsingEvent.objects.filter(event_type="view").count()
-
     stats = {
         "sales_count": len(sales),
         "refunded_count": len(orders) - len(sales),
-        "revenue": sum((c.agreed_price for c in sold_consignments), Decimal("0")),
-        "commission": sum((c.commission_amount for c in sold_consignments), Decimal("0")),
+        "revenue": revenue(sales),
+        "commission": commission(sales),
         "paid_to_sellers": sum((c.seller_payout for c in Consignment.objects.filter(status="paid")), Decimal("0")),
         "payouts_due": len(Consignment.ready_for_payout()),
         "listed_count": len(listed),
@@ -167,16 +234,11 @@ def business_stats(request):
             (order.order_at - order.product.listed_at).days for order in sales if order.order_at >= order.product.listed_at
         ]),
         "rec_clicks": rec_clicks.count(),
-        "views": views,
         "rec_click_share": round(rec_clicks.count() * 100 / (views + rec_clicks.count())) if views + rec_clicks.count() else None,
         "bought_after_rec": sum(1 for pair in bought_after_click if pair in clicked),
     }
-
-    pipeline = [
-        (label, Consignment.objects.filter(status=value).count())
-        for value, label in Consignment.STATUS_CHOICES
-    ]
-    return render(request, "accounts/business_stats.html", {"stats": stats, "pipeline": pipeline})
+    return render(request, "accounts/business_stats.html",
+                  {"kpis": kpis, "charts": charts, "stats": stats, "month_name": this_month.strftime("%B %Y")})
 
 
 @manager_required
@@ -186,10 +248,10 @@ def retrain_model(request):
         result = retrain()
     except Exception as error:  # a failed retrain must not break staff home; the old model stays
         messages.error(request, f"Retraining failed, the current model is kept ({error}).")
-        return redirect("accounts:staff_home")
+        return redirect("accounts:ml_models")
     scores = f"new {result['new_hit_rate']:.1%} vs current {result['old_hit_rate']:.1%}"
     if result["kept"]:
         messages.success(request, f"Model retrained with {result['real_events']} logged events ({scores}). The new model is now in use.")
     else:
         messages.info(request, f"New model scored worse ({scores}), so the current model is kept.")
-    return redirect("accounts:staff_home")
+    return redirect("accounts:ml_models")

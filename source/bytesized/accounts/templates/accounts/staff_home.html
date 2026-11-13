@@ -4,24 +4,40 @@
 
 {% block content %}
     <h1>Staff home</h1>
+    <p class="muted">What is waiting for you. Click a box to open that list.</p>
 
     <div class="staff-tiles">
-        {% if user.can_inspect %}
-            <a class="staff-tile" href="{% url 'catalogue:staff_orders' %}">
-                <span class="staff-tile__count">{{ counts.orders_to_pack }}</span>
-                <span class="staff-tile__label">Orders to pack</span>
-            </a>
-        {% endif %}
         {% if user.can_deliver %}
+            <a class="staff-tile" href="{% url 'consignments:handovers' %}">
+                <span class="staff-tile__count">{{ counts.handovers }}</span>
+                <span class="staff-tile__label">Handovers waiting</span>
+                <span class="kpi-change">{{ counts.pickups }} to collect from sellers</span>
+            </a>
+            <a class="staff-tile" href="{% url 'consignments:retrievals' %}">
+                <span class="staff-tile__count">{{ counts.retrievals }}</span>
+                <span class="staff-tile__label">Waiting for retrieval in store</span>
+            </a>
             <a class="staff-tile" href="{% url 'catalogue:staff_orders' %}">
                 <span class="staff-tile__count">{{ counts.orders_to_deliver }}</span>
                 <span class="staff-tile__label">Orders to deliver</span>
             </a>
-        {% endif %}
-        {% if user.can_deliver %}
             <a class="staff-tile" href="{% url 'catalogue:staff_returns' %}">
                 <span class="staff-tile__count">{{ counts.returns_to_collect }}</span>
                 <span class="staff-tile__label">Returns to collect</span>
+            </a>
+        {% endif %}
+        {% if user.can_inspect %}
+            <a class="staff-tile" href="{% url 'consignments:inspections' %}">
+                <span class="staff-tile__count">{{ counts.items_to_inspect }}</span>
+                <span class="staff-tile__label">Items to inspect</span>
+            </a>
+            <a class="staff-tile" href="{% url 'catalogue:staff_orders' %}">
+                <span class="staff-tile__count">{{ counts.orders_to_pack }}</span>
+                <span class="staff-tile__label">Orders to pack</span>
+            </a>
+            <a class="staff-tile" href="{% url 'consignments:manage_photos' %}">
+                <span class="staff-tile__count">{{ counts.listed_products }}</span>
+                <span class="staff-tile__label">Listed products</span>
             </a>
         {% endif %}
         {% if user.can_support %}
@@ -33,148 +49,16 @@
                 <span class="staff-tile__count">{{ counts.claims_to_review }}</span>
                 <span class="staff-tile__label">Warranty claims</span>
             </a>
-        {% endif %}
-        {% if user.can_support %}
             <a class="staff-tile" href="{% url 'consignments:reminders' %}">
                 <span class="staff-tile__count">{{ counts.sellers_to_message }}</span>
                 <span class="staff-tile__label">Sellers to message</span>
             </a>
         {% endif %}
         {% if user.is_manager %}
-            <a class="staff-tile" href="{% url 'consignments:manage_photos' %}">
-                <span class="staff-tile__count">{{ counts.listed_products }}</span>
-                <span class="staff-tile__label">Listed products (photos)</span>
-            </a>
             <a class="staff-tile" href="{% url 'consignments:payouts' %}">
                 <span class="staff-tile__count">{{ counts.payouts_due }}</span>
                 <span class="staff-tile__label">Payouts due</span>
             </a>
         {% endif %}
     </div>
-
-    {% if user.can_deliver %}
-    <section class="staff-section">
-        <h2>Waiting for handover <span class="count">{{ to_receive|length }}</span></h2>
-        <div class="staff-card">
-            {% if to_receive %}
-                <table>
-                    <thead>
-                        <tr><th>ID</th><th>Item</th><th>Seller</th><th>Handover day</th><th>Agreed price</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        {% for consignment in to_receive %}
-                            <tr>
-                                <td class="muted">{{ consignment.pk }}</td>
-                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
-                                <td>{{ consignment.seller.username }}</td>
-                                <td>{{ consignment.handover_day|date:"j M Y" }}</td>
-                                <td>${{ consignment.agreed_price }}</td>
-                                <td>
-                                    <form method="post" action="{% url 'consignments:mark_received' consignment.pk %}">
-                                        {% csrf_token %}
-                                        <button type="submit">Mark received</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            {% else %}
-                <p class="empty-state">Nothing waiting for handover.</p>
-            {% endif %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if user.can_inspect %}
-    <section class="staff-section">
-        <h2>Waiting for inspection <span class="count">{{ to_inspect|length }}</span></h2>
-        <div class="staff-card">
-            {% if to_inspect %}
-                <table>
-                    <thead>
-                        <tr><th>ID</th><th>Item</th><th>Seller</th><th>Handover day</th><th>Agreed price</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        {% for consignment in to_inspect %}
-                            <tr>
-                                <td class="muted">{{ consignment.pk }}</td>
-                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
-                                <td>{{ consignment.seller.username }}</td>
-                                <td>{{ consignment.handover_day|date:"j M Y" }}</td>
-                                <td>${{ consignment.agreed_price }}</td>
-                                <td><a class="btn" href="{% url 'consignments:inspect' consignment.pk %}">Inspect</a></td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            {% else %}
-                <p class="empty-state">Nothing to inspect.</p>
-            {% endif %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if user.can_deliver %}
-    <section class="staff-section">
-        <h2>Waiting for retrieval in store <span class="count">{{ to_return|length }}</span></h2>
-        <div class="staff-card">
-            {% if to_return %}
-                <table>
-                    <thead>
-                        <tr><th>ID</th><th>Item</th><th>Seller</th><th>Handover day</th><th>Agreed price</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        {% for consignment in to_return %}
-                            <tr>
-                                <td class="muted">{{ consignment.pk }}</td>
-                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
-                                <td>{{ consignment.seller.username }}</td>
-                                <td>{{ consignment.handover_day|date:"j M Y" }}</td>
-                                <td>${{ consignment.agreed_price }}</td>
-                                <td>
-                                    <form method="post" action="{% url 'consignments:mark_returned' consignment.pk %}">
-                                        {% csrf_token %}
-                                        <button type="submit">Mark returned</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            {% else %}
-                <p class="empty-state">Nothing waiting for retrieval.</p>
-            {% endif %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if user.is_manager %}
-    <section class="staff-section">
-        <h2>Recommendation model</h2>
-        <p class="muted">Picks the products in each customer's "Recommended for you" row on the catalogue.</p>
-        <div class="staff-card">
-            {% if rec_model %}
-                <table>
-                    <tbody>
-                        <tr><th>Algorithm</th><td>{{ rec_model.algorithm }}</td></tr>
-                        <tr><th>Last trained</th><td>{{ rec_model.trained_at|date:"j M Y, g:i A" }}</td></tr>
-                        <tr><th>Trained on</th><td>{{ rec_model.rows }} rows from {{ rec_model.shoppers }} {{ rec_model.data }} shoppers</td></tr>
-                        <tr><th>Test hit rate</th><td>{% widthratio rec_model.hit_rate 1 100 %}% (best rule without ML: {% widthratio rec_model.baseline_hit_rate 1 100 %}%)</td></tr>
-                        <tr><th>Browsing events logged</th><td>{{ events_logged }} ({{ rec_model.new_events }} since last trained)</td></tr>
-                    </tbody>
-                </table>
-            {% else %}
-                <p class="empty-state">Not trained yet. Run <code>python ml/training/train_rec_model.py</code> from source/bytesized.</p>
-            {% endif %}
-        </div>
-        <form method="post" action="{% url 'accounts:retrain_model' %}">
-            {% csrf_token %}
-            <p>
-                <button type="submit">Retrain now</button>
-                <span class="history-note">Uses the logged browsing events. Takes a few seconds. The new model is only kept if it scores at least as well on shoppers it has not seen.</span>
-            </p>
-        </form>
-    </section>
-    {% endif %}
 {% endblock %}
