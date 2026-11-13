@@ -157,11 +157,9 @@ def _average(numbers):
 
 def _month_start(day, months_back=0):
     """The first day of the month that is months_back months before day's month."""
-    year, month = day.year, day.month - months_back
-    while month < 1:
-        month += 12
-        year -= 1
-    return day.replace(year=year, month=month, day=1)
+    months = day.year * 12 + (day.month - 1) - months_back  # count in months, so going back or forward crosses years
+    year, month = divmod(months, 12)
+    return day.replace(year=year, month=month + 1, day=1)
 
 
 def _change(now, before):
