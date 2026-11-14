@@ -241,7 +241,7 @@
         (function () {
             var form = document.querySelector(".header-search");
             if (!form) return; // no search bar on staff pages
-            var input = form.querySelector("input");
+            var input = form.querySelector("input[name=query]"); // not the hidden category field on category searches
             var box = form.querySelector(".header-search__dropdown");
             var timer;
 
