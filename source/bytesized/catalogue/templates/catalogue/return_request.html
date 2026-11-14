@@ -13,7 +13,7 @@
             <div>
                 <h2 class="quote-card__title">{{ order.product.consignment.brand|upper }} {{ order.product.consignment.model_name }}</h2>
                 <p>Delivered on {{ order.completed_date_time|date:"j M Y" }}</p>
-                <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                <p class="my-product__agreed">Price paid: ${{ order.price|floatformat:2 }}</p>
                 <p class="history-note">Return by {{ order.return_window_ends|date:"j M Y" }}</p>
             </div>
         </div>

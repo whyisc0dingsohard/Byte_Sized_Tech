@@ -189,9 +189,9 @@ def business_stats(request): #the manager dashboard
     sales_this_month = month_of(sales, this_month)
     sales_last_month = month_of(sales, last_month, this_month)
     def revenue(orders_list):
-        return sum((o.product.consignment.agreed_price for o in orders_list), Decimal("0"))
+        return sum((o.price for o in orders_list), Decimal("0"))
     def commission(orders_list):
-        return sum((o.product.consignment.commission_amount for o in orders_list), Decimal("0"))
+        return sum((o.commission for o in orders_list), Decimal("0"))
 
     returns = ReturnRequest.objects.all()
     claims = WarrantyClaim.objects.all()
@@ -214,13 +214,13 @@ def business_stats(request): #the manager dashboard
     daily = {day: Decimal("0") for day in days}
     for order in sales:
         if sold_on(order) in daily:
-            daily[sold_on(order)] += order.product.consignment.agreed_price
+            daily[sold_on(order)] += order.price
     months = [_month_start(today, n) for n in range(5, -1, -1)] #the last 6 months, oldest first
     monthly_commission = [float(commission(month_of(sales, start, _month_start(start, -1)))) for start in months]
     by_category = {}
     for order in sales:
         name = order.product.consignment.category.name
-        by_category[name] = by_category.get(name, Decimal("0")) + order.product.consignment.agreed_price
+        by_category[name] = by_category.get(name, Decimal("0")) + order.price
     by_category = sorted(by_category.items(), key=lambda item: item[1], reverse=True)
     claim_counts = {"Open": claims.exclude(status="resolved").count()}
     for value, label in WarrantyClaim.OUTCOME_CHOICES:

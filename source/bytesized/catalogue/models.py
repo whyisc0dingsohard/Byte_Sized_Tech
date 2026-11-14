@@ -166,6 +166,8 @@ class Order(models.Model):
     completed_date_time = models.DateTimeField(null=True, blank=True) #the delivery date, set when delivered
     return_days = models.PositiveIntegerField(default=0) #the terms in force when the order was placed (see purchase_terms)
     warranty_days = models.PositiveIntegerField(default=0)
+    price = models.DecimalField(max_digits=10, decimal_places=2) #what the buyer paid, kept even if the item is relisted at a new price
+    commission = models.DecimalField(max_digits=10, decimal_places=2) #the store's cut of this sale
     
     def mark_packed(self):
         if self.status != "paid":
@@ -188,14 +190,23 @@ class Order(models.Model):
 
     @staticmethod
     def purchase_terms(product):
-        # the return and warranty days that apply today, copied onto the order so later changes to the settings do not touch it
+        # the return and warranty days that apply today, and the price and commission, copied onto the order
+        # so later changes to the settings or a relisting at a new price do not touch it
         from consignments.models import PricingSetting
 
         setting = PricingSetting.get()
         return {
             "return_days": setting.return_days,
             "warranty_days": setting.warranty_days_for(product.consignment.inspection.grade),
+            "price": product.consignment.agreed_price,
+            "commission": product.consignment.commission_amount,
         }
+
+    def save(self, *args, **kwargs):
+        if self.price is None: #an order made without purchase_terms still keeps the price it sold at
+            self.price = self.product.consignment.agreed_price
+            self.commission = self.product.consignment.commission_amount
+        super().save(*args, **kwargs)
 
     @property
     def return_window_ends(self):

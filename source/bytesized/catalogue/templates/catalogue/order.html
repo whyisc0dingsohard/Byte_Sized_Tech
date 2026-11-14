@@ -16,7 +16,7 @@
                         <img class="order-item__image" src="{{ order.product.main_photo.url }}" alt="{{ order.product }}">
                     {% endif %}
                     <div class="order-item__info">
-                        <p class="order-item__price">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                        <p class="order-item__price">Price paid: ${{ order.price|floatformat:2 }}</p>
                         {% if order.delivery_method == "pickup" %}
                             <ol class="order-steps order-steps--pickup order-steps--{% if order.status == "paid" %}paid{% else %}packed{% endif %}" aria-label="Order status: {{ order.get_status_display }}">
                                 <li>Paid</li>
