@@ -224,7 +224,7 @@
                             {% endif %}
                             <div>
                                 <strong>{{ review.order.product.consignment.brand|upper }} {{ review.order.product.consignment.model_name }}</strong>
-                                {% if review.comment %}<p class="rating-card__comment">{{ review.comment }}</p>{% endif %}
+                                {% if review.comment %}<p class="rating-card__comment">{{ review.comment|truncatechars:150 }}</p>{% endif %}
                                 <span class="rating-card__stars" aria-label="{{ review.rating }} out of 5">{{ review.stars }}</span>
                             </div>
                         </li>

@@ -72,6 +72,7 @@ class ReviewForm(forms.ModelForm):
         model = Review
         fields = ["rating", "comment"]
         labels = {"rating": "Did the item match its description?", "comment": "Comment (optional)"}
+        help_texts = {"comment": f"Up to {Review.COMMENT_MAX_LENGTH} characters."}
         widgets = {"rating": forms.RadioSelect, "comment": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, **kwargs):

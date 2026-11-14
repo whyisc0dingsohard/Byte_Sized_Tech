@@ -337,7 +337,8 @@ class Review(models.Model):
         related_name="review", #one rating for each order
     )
     rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
-    comment = models.TextField(blank=True)
+    COMMENT_MAX_LENGTH = 500
+    comment = models.TextField(blank=True, max_length=COMMENT_MAX_LENGTH)  # the form refuses longer comments
     created_at = models.DateTimeField(default=timezone.now)
 
     @property

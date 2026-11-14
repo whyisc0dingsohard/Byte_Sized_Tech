@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F, Q, prefetch_related_objects
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -350,7 +350,12 @@ def rate_order(request, pk):
     form = ReviewForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         form.instance.order = order
-        form.save()
+        try:
+            with transaction.atomic():  # if two submits arrive together, only the first is saved
+                form.save()
+        except IntegrityError:  # the database already has a review for this order
+            messages.info(request, "You have already rated this purchase.")
+            return redirect("catalogue:history")
         messages.success(request, "Thank you for rating your purchase.")
         return redirect("catalogue:history")
     return render(request, "catalogue/rate_order.html", {"order": order, "form": form})
