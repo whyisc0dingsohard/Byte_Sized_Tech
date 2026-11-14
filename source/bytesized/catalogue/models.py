@@ -163,7 +163,10 @@ class Order(models.Model):
         choices=STATUS_CHOICES,
         default="paid",
     )
-
+    completed_date_time = models.DateTimeField(null=True, blank=True) #the delivery date, set when delivered
+    return_days = models.PositiveIntegerField(default=0) #the terms in force when the order was placed (see purchase_terms)
+    warranty_days = models.PositiveIntegerField(default=0)
+    
     def mark_packed(self):
         if self.status != "paid":
             raise ValidationError("order is not on status paid")
@@ -182,9 +185,6 @@ class Order(models.Model):
         self.status = "delivered"
         self.completed_date_time = timezone.now()
         self.save(update_fields=["status", "completed_date_time"])
-    completed_date_time = models.DateTimeField(null=True, blank=True) #the delivery date, set when delivered
-    return_days = models.PositiveIntegerField(default=0) #the terms in force when the order was placed (see purchase_terms)
-    warranty_days = models.PositiveIntegerField(default=0)
 
     @staticmethod
     def purchase_terms(product):
@@ -319,6 +319,39 @@ class WarrantyClaim(models.Model):
         self.response = response
         self.resolved_at = timezone.now()
         self.save(update_fields=["status", "outcome", "response", "resolved_at"])
+
+
+class Review(models.Model):
+    # the buyer rates how well the item matched its description, which shows how good our inspections are
+    RATING_CHOICES = [
+        (5, "5 - Exactly as described"),
+        (4, "4"),
+        (3, "3"),
+        (2, "2"),
+        (1, "1 - Not as described"),
+    ]
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="review", #one rating for each order
+    )
+    rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    @property
+    def stars(self):
+        # e.g. 4 -> "★★★★☆"
+        return "★" * self.rating + "☆" * (5 - self.rating)
+
+    @staticmethod
+    def average():
+        # (average rating to 1 decimal place, number of ratings), or (None, 0) when there are none yet
+        result = Review.objects.aggregate(avg=models.Avg("rating"), count=models.Count("id"))
+        if result["count"] == 0:
+            return None, 0
+        return round(result["avg"], 1), result["count"]
 
 
 class BrowsingEvent(models.Model):

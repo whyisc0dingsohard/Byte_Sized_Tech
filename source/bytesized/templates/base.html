@@ -207,6 +207,28 @@
                 </div>
             {% endif %}
         </div>
+        {% if latest_reviews %}
+            <section class="rating-card">
+                <div class="rating-card__header">
+                    <h3>Recent reviews</h3>
+                    <span><span class="rating-card__stars">★</span> {{ average_rating }} / 5 from {{ rating_count }} review{{ rating_count|pluralize }}</span>
+                </div>
+                <ul>
+                    {% for review in latest_reviews %}
+                        <li class="rating-card__item">
+                            {% if review.order.product.main_photo %}
+                                <img class="rating-card__image" src="{{ review.order.product.main_photo.url }}" alt="">
+                            {% endif %}
+                            <div>
+                                <strong>{{ review.order.product.consignment.brand|upper }} {{ review.order.product.consignment.model_name }}</strong>
+                                {% if review.comment %}<p class="rating-card__comment">{{ review.comment }}</p>{% endif %}
+                                <span class="rating-card__stars" aria-label="{{ review.rating }} out of 5">{{ review.stars }}</span>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
         <div class="site-footer__bottom">
             &copy; {% now "Y" %} Byte Sized Tech. All rights reserved.
         </div>

@@ -15,12 +15,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from accounts.decorators import manager_required, role_required
-from .forms import BannerForm, CheckoutForm, ClaimOutcomeForm, ReturnRequestForm, WarrantyClaimForm
+from .forms import BannerForm, CheckoutForm, ClaimOutcomeForm, ReturnRequestForm, ReviewForm, WarrantyClaimForm
 from consignments.models import Consignment, PricingSetting
 
 from ml.recommender import recommend_for, similar_to
 
-from .models import Banner, BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, Wishlist, WarrantyClaim
+from .models import Banner, BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, Review, Wishlist, WarrantyClaim
 
 
 GRADES = ("A", "B", "C")
@@ -273,7 +273,7 @@ def redirect_back(request):
 def delivered_purchases(user):
     return ( 
         Order.objects.filter(buyer=user, status="delivered")
-        .select_related("product__consignment__inspection", "return_request", "warranty_claim")
+        .select_related("product__consignment__inspection", "return_request", "warranty_claim", "review")
         .order_by("-completed_date_time")
     )
 
@@ -340,6 +340,22 @@ def warranty_claim(request, pk):
         messages.success(request, "Warranty claim submitted. We will review it and reply here.")
         return redirect("catalogue:history")
     return render(request, "catalogue/warranty_claim.html", {"order": order, "form": form})
+
+
+@login_required
+def rate_order(request, pk):
+    order = get_object_or_404(Order, pk=pk, buyer=request.user, status="delivered")
+    if hasattr(order, "review"):
+        messages.info(request, "You have already rated this purchase.")
+        return redirect("catalogue:history")
+
+    form = ReviewForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.instance.order = order
+        form.save()
+        messages.success(request, "Thank you for rating your purchase.")
+        return redirect("catalogue:history")
+    return render(request, "catalogue/rate_order.html", {"order": order, "form": form})
 
 
 @login_required

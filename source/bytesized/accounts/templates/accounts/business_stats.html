@@ -39,6 +39,7 @@
             <div class="staff-tile"><span class="staff-tile__count">${{ stats.paid_to_sellers|floatformat:"2g" }}</span><span class="staff-tile__label">Paid to sellers</span></div>
             <div class="staff-tile"><span class="staff-tile__count">{{ stats.payouts_due }}</span><span class="staff-tile__label">Payouts due</span></div>
             <div class="staff-tile"><span class="staff-tile__count">{{ stats.refunded_count }}</span><span class="staff-tile__label">Refunded orders (not counted)</span></div>
+            <div class="staff-tile"><span class="staff-tile__count">{% if stats.average_rating %}{{ stats.average_rating }} / 5{% else %}-{% endif %}</span><span class="staff-tile__label">Average rating ({{ stats.rating_count }} rating{{ stats.rating_count|pluralize }})</span></div>
         </div>
     </section>
 
