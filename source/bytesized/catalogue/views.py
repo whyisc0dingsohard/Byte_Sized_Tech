@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F, Q, prefetch_related_objects
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -277,18 +277,14 @@ def delivered_purchases(user):
 
 
 def completed_sales(user):
-    # sold or paid items, plus items relisted after a buyer returned them (so the returned sale still shows)
-    consignments = (
-        Consignment.objects.filter(seller=user)
-        .filter(
-            Q(status__in=("sold", "paid"))
-            | Q(status="listed", product__orders__return_request__status="paid")
-        )
-        .select_related("inspection", "product")
-        .prefetch_related("product__orders__return_request")
-        .distinct()
+    # every sale of the seller's items, latest first. Built from orders, so a returned sale stays
+    # even after the item is relisted, expires, is taken back or sells again
+    return (
+        Order.objects.filter(product__consignment__seller=user)
+        .select_related("product__consignment__inspection", "return_request", "warranty_claim")
+        .prefetch_related("product__orders")
+        .order_by("-order_at")
     )
-    return sorted(consignments, key=lambda consignment: consignment.product.order.order_at, reverse=True) #latest sale first
 
 
 @login_required
@@ -350,7 +346,12 @@ def rate_order(request, pk):
     form = ReviewForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         form.instance.order = order
-        form.save()
+        try:
+            with transaction.atomic():  # if two submits arrive together, only the first is saved
+                form.save()
+        except IntegrityError:  # the database already has a review for this order
+            messages.info(request, "You have already rated this purchase.")
+            return redirect("catalogue:history")
         messages.success(request, "Thank you for rating your purchase.")
         return redirect("catalogue:history")
     return render(request, "catalogue/rate_order.html", {"order": order, "form": form})
@@ -431,6 +432,9 @@ def checkout(request):
     selected_ids = request.POST.getlist("products")
     if not selected_ids:
         messages.error(request, "No items selected.")
+        return redirect("catalogue:cart")
+    if not all(pk.isdecimal() for pk in selected_ids):
+        messages.error(request, "Invalid selection.")
         return redirect("catalogue:cart")
 
     user_cart, _ = Cart.objects.get_or_create(user=request.user)

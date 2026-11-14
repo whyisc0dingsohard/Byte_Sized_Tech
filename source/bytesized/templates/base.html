@@ -87,6 +87,8 @@
                                {% if view == 'catalogue:staff_claims' or view == 'catalogue:review_claim' %}class="active"{% endif %}>Warranty claims</a>
                             <a href="{% url 'consignments:reminders' %}"
                                {% if view == 'consignments:reminders' %}class="active"{% endif %}>Sellers to message</a>
+                            <a href="{% url 'accounts:customers' %}"
+                               {% if view == 'accounts:customers' or view == 'accounts:customer_detail' %}class="active"{% endif %}>Customers</a>
                         {% endif %}
                         {% if user.can_inspect %}
                             <a href="{% url 'consignments:manage_photos' %}"
@@ -169,6 +171,7 @@
                         {% if user.can_support %}
                         <li><a href="{% url 'catalogue:staff_claims' %}">Warranty claims</a></li>
                         <li><a href="{% url 'consignments:reminders' %}">Sellers to message</a></li>
+                        <li><a href="{% url 'accounts:customers' %}">Customers</a></li>
                         {% endif %}
                         {% if user.can_inspect %}
                         <li><a href="{% url 'consignments:manage_photos' %}">Listed products</a></li>
@@ -221,7 +224,7 @@
                             {% endif %}
                             <div>
                                 <strong>{{ review.order.product.consignment.brand|upper }} {{ review.order.product.consignment.model_name }}</strong>
-                                {% if review.comment %}<p class="rating-card__comment">{{ review.comment }}</p>{% endif %}
+                                {% if review.comment %}<p class="rating-card__comment">{{ review.comment|truncatechars:150 }}</p>{% endif %}
                                 <span class="rating-card__stars" aria-label="{{ review.rating }} out of 5">{{ review.stars }}</span>
                             </div>
                         </li>
@@ -238,7 +241,7 @@
         (function () {
             var form = document.querySelector(".header-search");
             if (!form) return; // no search bar on staff pages
-            var input = form.querySelector("input");
+            var input = form.querySelector("input[name=query]"); // not the hidden category field on category searches
             var box = form.querySelector(".header-search__dropdown");
             var timer;
 

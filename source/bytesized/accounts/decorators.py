@@ -1,7 +1,6 @@
 from functools import wraps
 
-from django.http import HttpResponseForbidden
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 
 from .models import STAFF_ROLES
 
@@ -13,7 +12,7 @@ def role_required(*roles):
             if not request.user.is_authenticated:
                 return redirect("accounts:staff_login")
             if request.user.role != "manager" and request.user.role not in roles:
-                return HttpResponseForbidden("Your role can't open this page")
+                return render(request, "403.html", status=403)
             return view(request, *args, **kwargs)
         return wrapper
     return decorator

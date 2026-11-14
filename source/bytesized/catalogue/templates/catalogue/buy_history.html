@@ -43,7 +43,7 @@
                         <p>Warranty outcome: {{ order.warranty_claim.get_outcome_display }}</p>
                         <p class="history-note">{{ order.warranty_claim.response }}</p>
                     {% endif %}
-                    <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                    <p class="my-product__agreed">Price paid: ${{ order.price|floatformat:2 }}</p>
                 </div>
                 <div class="my-product__actions">
                     {% if order.return_request %}

@@ -13,7 +13,7 @@
             <div>
                 <h2 class="quote-card__title">{{ order.product.consignment.brand|upper }} {{ order.product.consignment.model_name }}</h2>
                 <p>Grade {{ order.product.consignment.inspection.grade }}</p>
-                <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                <p class="my-product__agreed">Price paid: ${{ order.price|floatformat:2 }}</p>
             </div>
         </div>
 

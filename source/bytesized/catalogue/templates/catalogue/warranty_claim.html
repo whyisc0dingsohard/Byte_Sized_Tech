@@ -13,7 +13,7 @@
             <div>
                 <h2 class="quote-card__title">{{ order.product.consignment.brand|upper }} {{ order.product.consignment.model_name }}</h2>
                 <p>Grade {{ order.product.consignment.inspection.grade }}: {{ order.warranty_days }}-day warranty</p>
-                <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+                <p class="my-product__agreed">Price paid: ${{ order.price|floatformat:2 }}</p>
                 <p class="history-note">Warranty until {{ order.warranty_window_ends|date:"j M Y" }}</p>
             </div>
         </div>

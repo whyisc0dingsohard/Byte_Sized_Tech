@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}No access{% endblock %}
+
+{% block content %}
+    <section class="no-access">
+        <h1>You can't open this page</h1>
+        {% if user.is_staff_role %}
+            <p class="muted">This page is for a different staff role. You are logged in as <strong>{{ user.get_role_display|lower }}</strong> staff.</p>
+            <a class="btn" href="{% url 'accounts:staff_home' %}">Back to staff home</a>
+        {% else %}
+            <p class="muted">This page is for store staff only.</p>
+            <a class="btn" href="{% url 'catalogue:home' %}">Back to the shop</a>
+        {% endif %}
+    </section>
+{% endblock %}

@@ -166,6 +166,8 @@ class Order(models.Model):
     completed_date_time = models.DateTimeField(null=True, blank=True) #the delivery date, set when delivered
     return_days = models.PositiveIntegerField(default=0) #the terms in force when the order was placed (see purchase_terms)
     warranty_days = models.PositiveIntegerField(default=0)
+    price = models.DecimalField(max_digits=10, decimal_places=2) #what the buyer paid, kept even if the item is relisted at a new price
+    commission = models.DecimalField(max_digits=10, decimal_places=2) #the store's cut of this sale
     
     def mark_packed(self):
         if self.status != "paid":
@@ -188,14 +190,44 @@ class Order(models.Model):
 
     @staticmethod
     def purchase_terms(product):
-        # the return and warranty days that apply today, copied onto the order so later changes to the settings do not touch it
+        # the return and warranty days that apply today, and the price and commission, copied onto the order
+        # so later changes to the settings or a relisting at a new price do not touch it
         from consignments.models import PricingSetting
 
         setting = PricingSetting.get()
         return {
             "return_days": setting.return_days,
             "warranty_days": setting.warranty_days_for(product.consignment.inspection.grade),
+            "price": product.consignment.agreed_price,
+            "commission": product.consignment.commission_amount,
         }
+
+    def save(self, *args, **kwargs):
+        if self.price is None: #an order made without purchase_terms still keeps the price it sold at
+            self.price = self.product.consignment.agreed_price
+            self.commission = self.product.consignment.commission_amount
+        super().save(*args, **kwargs)
+
+    @property
+    def seller_payout(self):
+        return self.price - self.commission
+
+    @property
+    def returned(self):
+        # the buyer sent it back, or a warranty claim ended in a refund, so the seller is not paid for this sale
+        claim = getattr(self, "warranty_claim", None)
+        return hasattr(self, "return_request") or (claim is not None and claim.outcome == "refund")
+
+    @property
+    def payout_state(self):
+        # where the seller's money for this sale stands (see Consignment.payout_state)
+        if self != self.product.order: #an earlier sale of a relisted item was always returned
+            return "returned"
+        if self.product.consignment.status == "paid": #the seller was paid, even if a warranty refund came later
+            return "paid"
+        if self.returned:
+            return "returned"
+        return self.product.consignment.payout_state
 
     @property
     def return_window_ends(self):
@@ -263,12 +295,20 @@ class ReturnRequest(models.Model):
         # support staff paid the buyer back, only once the item is back with us
         if self.status != "collected":
             raise ValidationError("return has not been collected yet")
-        # the item is back with us and the buyer is paid, so the same listing goes on sale again. All or nothing.
+        # the item is back with us and the buyer is paid. All or nothing.
         with transaction.atomic():
             self.status = "paid"
             self.refunded_at = timezone.now()
             self.save(update_fields=["status", "refunded_at"])
-            self.order.product.consignment.relist_after_return()
+            self.put_back()
+
+    def put_back(self):
+        # a change of mind goes straight back on sale; anything else could be a fault, so the inspector checks it first
+        consignment = self.order.product.consignment
+        if self.reason == "changed_mind":
+            consignment.relist_after_return()
+        else:
+            consignment.reinspect_after_return()
 
 
 class WarrantyClaim(models.Model):
@@ -337,7 +377,8 @@ class Review(models.Model):
         related_name="review", #one rating for each order
     )
     rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
-    comment = models.TextField(blank=True)
+    COMMENT_MAX_LENGTH = 500
+    comment = models.TextField(blank=True, max_length=COMMENT_MAX_LENGTH)  # the form refuses longer comments
     created_at = models.DateTimeField(default=timezone.now)
 
     @property

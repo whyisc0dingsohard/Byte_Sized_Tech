@@ -6,18 +6,19 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LogoutView
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect, render
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import CustomerProfileForm, CustomerSignUpForm, DeleteAccountForm
-from .models import STAFF_ROLES, CustomerProfile
+from .models import STAFF_ROLES, CustomerProfile, User
 from consignments.models import Consignment
 from catalogue.models import BrowsingEvent, Order, ReturnRequest, Review, WarrantyClaim
 from ml.predictor import price_model_info
 from ml.recommender import model_info
 from ml.retrain import retrain
-from .decorators import manager_required, staff_required
+from .decorators import manager_required, role_required, staff_required
 
 
 def customer_signup(request):
@@ -157,11 +158,9 @@ def _average(numbers):
 
 def _month_start(day, months_back=0):
     """The first day of the month that is months_back months before day's month."""
-    year, month = day.year, day.month - months_back
-    while month < 1:
-        month += 12
-        year -= 1
-    return day.replace(year=year, month=month, day=1)
+    months = day.year * 12 + (day.month - 1) - months_back  # count in months, so going back or forward crosses years
+    year, month = divmod(months, 12)
+    return day.replace(year=year, month=month + 1, day=1)
 
 
 def _change(now, before):
@@ -190,9 +189,9 @@ def business_stats(request): #the manager dashboard
     sales_this_month = month_of(sales, this_month)
     sales_last_month = month_of(sales, last_month, this_month)
     def revenue(orders_list):
-        return sum((o.product.consignment.agreed_price for o in orders_list), Decimal("0"))
+        return sum((o.price for o in orders_list), Decimal("0"))
     def commission(orders_list):
-        return sum((o.product.consignment.commission_amount for o in orders_list), Decimal("0"))
+        return sum((o.commission for o in orders_list), Decimal("0"))
 
     returns = ReturnRequest.objects.all()
     claims = WarrantyClaim.objects.all()
@@ -215,13 +214,13 @@ def business_stats(request): #the manager dashboard
     daily = {day: Decimal("0") for day in days}
     for order in sales:
         if sold_on(order) in daily:
-            daily[sold_on(order)] += order.product.consignment.agreed_price
+            daily[sold_on(order)] += order.price
     months = [_month_start(today, n) for n in range(5, -1, -1)] #the last 6 months, oldest first
     monthly_commission = [float(commission(month_of(sales, start, _month_start(start, -1)))) for start in months]
     by_category = {}
     for order in sales:
         name = order.product.consignment.category.name
-        by_category[name] = by_category.get(name, Decimal("0")) + order.product.consignment.agreed_price
+        by_category[name] = by_category.get(name, Decimal("0")) + order.price
     by_category = sorted(by_category.items(), key=lambda item: item[1], reverse=True)
     claim_counts = {"Open": claims.exclude(status="resolved").count()}
     for value, label in WarrantyClaim.OUTCOME_CHOICES:
@@ -277,3 +276,47 @@ def retrain_model(request):
     else:
         messages.info(request, f"New model scored worse ({scores}), so the current model is kept.")
     return redirect("accounts:ml_models")
+
+
+@role_required("support")
+def customers(request):
+    # search customers by username, name, email or phone number
+    query = request.GET.get("query", "").strip()
+    found = User.objects.filter(role="customer").select_related("customer_profile")
+    if query:
+        found = found.filter(
+            Q(username__icontains=query) | Q(email__icontains=query) | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query) | Q(customer_profile__phone_number__icontains=query)
+        )
+    found = found.annotate(
+        order_count=Count("orders", distinct=True), consignment_count=Count("consignments", distinct=True),
+    ).order_by("username")
+    return render(request, "accounts/customers.html", {"customers": found, "query": query})
+
+
+@role_required("support")
+def customer_detail(request, pk):
+    customer = get_object_or_404(User.objects.select_related("customer_profile"), pk=pk, role="customer")
+    orders = (
+        Order.objects.filter(buyer=customer)
+        .select_related("product__consignment", "return_request", "warranty_claim")
+        .order_by("-order_at")
+    )
+    consignments = Consignment.objects.filter(seller=customer).select_related("category").order_by("-created_at")
+    return render(request, "accounts/customer_detail.html", {
+        "customer": customer,
+        "profile": getattr(customer, "customer_profile", None),
+        "orders": orders,
+        "consignments": consignments,
+    })
+
+
+@manager_required
+@require_POST
+def set_customer_active(request, pk):
+    # the manager can stop a customer logging in (for example after abuse) and allow it again
+    customer = get_object_or_404(User, pk=pk, role="customer")
+    customer.is_active = request.POST.get("active") == "1"
+    customer.save(update_fields=["is_active"])
+    messages.success(request, f"{customer.username} can {'now' if customer.is_active else 'no longer'} log in.")
+    return redirect("accounts:customer_detail", pk=customer.pk)

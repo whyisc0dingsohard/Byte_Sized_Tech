@@ -59,7 +59,10 @@ class User(AbstractUser):
         selling, payouts = [], []
         open_statuses = ["agreed", "received", "revised_price", "listed", "expired", "retrieve_in_store", "sold"]
         for consignment in Consignment.objects.filter(seller=self, status__in=open_statuses):
-            (payouts if consignment.status == "sold" else selling).append(name(consignment))
+            if consignment.status != "sold":
+                selling.append(name(consignment))
+            elif consignment.payout_state != "returned": #a sale refunded under warranty owes them nothing
+                payouts.append(name(consignment))
 
         groups = [
             ("Orders to receive", "Each must be delivered to you.", orders),
@@ -73,7 +76,7 @@ class User(AbstractUser):
     def delete_account(self):
         """Remove this customer's personal details. The row stays, so their orders and payouts stay as anonymous
         records (orders and consignments point at it and cannot lose it). All or nothing."""
-        from catalogue.models import BrowsingEvent, Cart, Order, Wishlist
+        from catalogue.models import BrowsingEvent, Cart, Order, Review, Wishlist
         from consignments.models import Consignment
 
         with transaction.atomic():
@@ -83,6 +86,7 @@ class User(AbstractUser):
             BrowsingEvent.objects.filter(user=self).delete()
             Cart.objects.filter(user=self).delete()
             Wishlist.objects.filter(user=self).delete()
+            Review.objects.filter(order__buyer=self).delete()  # their ratings and comments, which could name them
             CustomerProfile.objects.filter(user=self).delete()
 
             # no other account can already have these: usernames cannot contain "#" and every email needs an "@".
