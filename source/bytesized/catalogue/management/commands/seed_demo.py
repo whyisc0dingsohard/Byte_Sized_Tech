@@ -25,6 +25,8 @@ What this demo covers (current capabilities):
     is delivered with no return, so he can lodge one himself
   * two more delivered products for jason: demo-046 has an open warranty and no claim, so he
     can raise one, and demo-047 has a warranty claim that was rejected, with the reason
+  * three 4 and 5 star ratings for the footer rating card. jason's demo-041 is left unrated
+    so he can rate it himself
 
 WHAT IS STILL MISSING (not built yet, so not demoed):
   * staff pages that move an order along (packed -> delivering -> delivered) and set
@@ -55,7 +57,7 @@ from django.utils import timezone
 
 from accounts.models import CustomerProfile, User
 from catalogue.forms import SLOT_STARTS
-from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, WarrantyClaim, Wishlist
+from catalogue.models import BrowsingEvent, Cart, Category, Order, Product, ReturnRequest, Review, WarrantyClaim, Wishlist
 from consignments.models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
 # Real product photos live in media/products/<product id>/1.webp, 2.webp ... for example
@@ -172,6 +174,13 @@ WARRANTY_CLAIMS = {
                  "response": "Our check found liquid damage from misuse, which the warranty does not cover."},
 }
 
+# Ratings on delivered orders with no return or claim. rated: days after delivery.
+REVIEWS = {
+    "demo-046": {"rating": 4, "rated": 2, "comment": "Light scuffs on the front, exactly as the listing said. Airflow is great."},
+    "demo-045": {"rating": 5, "rated": 1, "comment": "Looks brand new and the SSD health matched the listing."},
+    "demo-050": {"rating": 5, "rated": 1, "comment": "Fast, clean and well packed. Just as described."},
+}
+
 # ------------------------------------------------------------------ command
 class Command(BaseCommand):
     help = "Create demo customers and consignments at every stage. Safe to run more than once."
@@ -191,6 +200,7 @@ class Command(BaseCommand):
         self.seed_returns()
         self.seed_paid_dates()
         self.seed_warranty_claims()
+        self.seed_reviews()
         self.seed_browsing(users)
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
@@ -338,6 +348,18 @@ class Command(BaseCommand):
                 resolved_at=delivered + timedelta(days=spec["resolved"]),
             )
             self.stdout.write(f"created warranty claim: {serial}")
+
+    # ---- ratings -------------------------------------------------------
+    def seed_reviews(self):
+        for serial, spec in REVIEWS.items():
+            order = Order.objects.filter(product__consignment__serial_number=serial, status="delivered").first()
+            if order is None or hasattr(order, "review"):  # missing order, or already seeded
+                continue
+            Review.objects.create(
+                order=order, rating=spec["rating"], comment=spec["comment"],
+                created_at=order.completed_date_time + timedelta(days=spec["rated"]),
+            )
+            self.stdout.write(f"created rating: {serial}")
 
     # ---- consignments --------------------------------------------------
     def seed_item(self, index, item, users, commission):

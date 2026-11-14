@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from .forms import CustomerProfileForm, CustomerSignUpForm, DeleteAccountForm
 from .models import STAFF_ROLES, CustomerProfile
 from consignments.models import Consignment
-from catalogue.models import BrowsingEvent, Order, ReturnRequest, WarrantyClaim
+from catalogue.models import BrowsingEvent, Order, ReturnRequest, Review, WarrantyClaim
 from ml.predictor import price_model_info
 from ml.recommender import model_info
 from ml.retrain import retrain
@@ -258,6 +258,7 @@ def business_stats(request): #the manager dashboard
         "rec_click_share": round(rec_clicks.count() * 100 / (views + rec_clicks.count())) if views + rec_clicks.count() else None,
         "bought_after_rec": sum(1 for pair in bought_after_click if pair in clicked),
     }
+    stats["average_rating"], stats["rating_count"] = Review.average()
     return render(request, "accounts/business_stats.html",
                   {"kpis": kpis, "charts": charts, "stats": stats, "month_name": this_month.strftime("%B %Y")})
 

@@ -85,8 +85,10 @@ class User(AbstractUser):
             Wishlist.objects.filter(user=self).delete()
             CustomerProfile.objects.filter(user=self).delete()
 
-            self.username = f"deleted-{self.pk}"
-            self.email = f"deleted-{self.pk}@deleted.invalid"  # unique, and frees the real email for a new signup
+            # no other account can already have these: usernames cannot contain "#" and every email needs an "@".
+            # The pk keeps each one unique, and the real email is freed for a new signup
+            self.username = f"deleted#{self.pk}"
+            self.email = f"deleted#{self.pk}"
             self.first_name = ""
             self.last_name = ""
             self.is_active = False  # blocks login

@@ -68,6 +68,11 @@
                     {% else %}
                         <button type="button" disabled>Warranty window closed</button>
                     {% endif %}
+                    {% if order.review %}
+                        <button type="button" disabled>You rated {{ order.review.rating }} / 5</button>
+                    {% else %}
+                        <a class="btn" href="{% url 'catalogue:rate_order' order.pk %}">Rate Purchase</a>
+                    {% endif %}
                 </div>
             </div>
         {% empty %}

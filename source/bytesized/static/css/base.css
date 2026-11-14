@@ -1242,6 +1242,49 @@ button:disabled:hover {
     color: #5eead4;
 }
 
+/* -- Recent reviews: one row of cards, left to right (wraps onto more rows on narrow screens) -- */
+.rating-card {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 1.25rem 1.5rem;
+    font-size: 0.9rem;
+}
+
+.rating-card__header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+}
+
+.rating-card ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+}
+
+.rating-card__item {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+}
+
+.rating-card__image {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+.rating-card__comment {
+    margin: 0.25rem 0;
+}
+
+.rating-card__stars {
+    color: #facc15;
+}
+
 /* -- Copyright line -- */
 .site-footer__bottom {
     max-width: var(--max-width);

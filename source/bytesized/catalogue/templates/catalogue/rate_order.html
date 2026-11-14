@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Rate Purchase{% endblock %}
+
+{% block content %}
+    <h1>Rate Purchase</h1>
+
+    <section class="quote-card quote-card--price">
+        <div class="relist-item">
+            {% if order.product.main_photo %}
+                <img class="relist-item__image" src="{{ order.product.main_photo.url }}" alt="">
+            {% endif %}
+            <div>
+                <h2 class="quote-card__title">{{ order.product.consignment.brand|upper }} {{ order.product.consignment.model_name }}</h2>
+                <p>Grade {{ order.product.consignment.inspection.grade }}</p>
+                <p class="my-product__agreed">Price paid: ${{ order.product.price|floatformat:2 }}</p>
+            </div>
+        </div>
+
+        <p>Tell us whether the item matched its grade and description. This helps other shoppers trust our inspections. You can rate each purchase once.</p>
+
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <div class="relist-form__actions">
+                <button type="submit">Submit rating</button>
+                <a href="{% url 'catalogue:history' %}">Cancel</a>
+            </div>
+        </form>
+    </section>
+{% endblock %}
