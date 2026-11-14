@@ -1954,3 +1954,10 @@ div.staff-tile:hover {
     border-radius: 8px;
     font: inherit;
 }
+
+/* -- Page shown when a role can't open a page (templates/403.html) -- */
+.no-access {
+    max-width: 32rem;
+    margin: 3rem auto;
+    text-align: center;
+}
