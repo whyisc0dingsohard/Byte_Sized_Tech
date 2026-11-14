@@ -221,7 +221,11 @@ class Order(models.Model):
     @property
     def payout_state(self):
         # where the seller's money for this sale stands (see Consignment.payout_state)
-        if self.returned or self != self.product.order: #an earlier sale of a relisted item was always returned
+        if self != self.product.order: #an earlier sale of a relisted item was always returned
+            return "returned"
+        if self.product.consignment.status == "paid": #the seller was paid, even if a warranty refund came later
+            return "paid"
+        if self.returned:
             return "returned"
         return self.product.consignment.payout_state
 

@@ -59,7 +59,10 @@ class User(AbstractUser):
         selling, payouts = [], []
         open_statuses = ["agreed", "received", "revised_price", "listed", "expired", "retrieve_in_store", "sold"]
         for consignment in Consignment.objects.filter(seller=self, status__in=open_statuses):
-            (payouts if consignment.status == "sold" else selling).append(name(consignment))
+            if consignment.status != "sold":
+                selling.append(name(consignment))
+            elif consignment.payout_state != "returned": #a sale refunded under warranty owes them nothing
+                payouts.append(name(consignment))
 
         groups = [
             ("Orders to receive", "Each must be delivered to you.", orders),

@@ -433,6 +433,9 @@ def checkout(request):
     if not selected_ids:
         messages.error(request, "No items selected.")
         return redirect("catalogue:cart")
+    if not all(pk.isdecimal() for pk in selected_ids):
+        messages.error(request, "Invalid selection.")
+        return redirect("catalogue:cart")
 
     user_cart, _ = Cart.objects.get_or_create(user=request.user)
     selected_products = user_cart.products.filter(pk__in=selected_ids).select_related(
