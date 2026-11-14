@@ -5,19 +5,19 @@ Group number: PP37
 
 Group members
 -------------
-1. Janson Chia            [GROUP LEADER? yes / no]
-   Student number: [A0XXXXXXX]
-   Email:          [exxxxxxx@u.nus.edu]
-   Contact number: [XXXX XXXX]
+1. Janson Chia
+   Student number: [A0322510Y]
+   Email:          [e1525417@u.nus.edu]
+   Contact number: []
 
-2. Jason Seah Chee Yang   [GROUP LEADER? yes / no]
-   Student number: [A0XXXXXXX]
-   Email:          [exxxxxxx@u.nus.edu]
-   Contact number: [XXXX XXXX]
+2. Jason Seah Chee Yang   [GROUP LEADER]
+   Student number: []
+   Email:          []
+   Contact number: []
 
 Demo video (YouTube)
 --------------------
-[PASTE YOUTUBE LINK HERE]
+
 
 
 How to run the web application
@@ -32,8 +32,8 @@ Needs Python 3.12. Run these from this "source" folder unless stated.
 2. Go into the Django project and set up the database with demo data:
        cd bytesized
        python manage.py migrate
-       python manage.py seed_core          (the 9 categories and the 4 homepage banners)
-       python manage.py seed_demo          (demo customers, staff, products, orders, returns and claims)
+       python manage.py seed_core
+       python manage.py seed_demo
 
 3. Start the server and open http://127.0.0.1:8000/
        python manage.py runserver
