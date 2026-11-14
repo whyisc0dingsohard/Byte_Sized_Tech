@@ -209,6 +209,23 @@ class Order(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def seller_payout(self):
+        return self.price - self.commission
+
+    @property
+    def returned(self):
+        # the buyer sent it back, or a warranty claim ended in a refund, so the seller is not paid for this sale
+        claim = getattr(self, "warranty_claim", None)
+        return hasattr(self, "return_request") or (claim is not None and claim.outcome == "refund")
+
+    @property
+    def payout_state(self):
+        # where the seller's money for this sale stands (see Consignment.payout_state)
+        if self.returned or self != self.product.order: #an earlier sale of a relisted item was always returned
+            return "returned"
+        return self.product.consignment.payout_state
+
+    @property
     def return_window_ends(self):
         if self.completed_date_time is None: #not delivered yet
             return None
