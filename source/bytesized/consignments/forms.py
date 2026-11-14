@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.core.validators import MinValueValidator
 
 from .models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
@@ -370,6 +371,9 @@ class PricingSettingForm(forms.ModelForm): #the manager's business rules (one ro
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for name in ("listing_days", "decision_days", "return_days", "warranty_days_a", "warranty_days_b", "warranty_days_c"):
+            self.fields[name].validators.append(MinValueValidator(1)) # 0 days would end listings, returns or warranties straight away
+            self.fields[name].widget.attrs["min"] = 1 # the browser's number box also stops at 1
         self.fields["commission_percent"].initial = self.instance.commission_rate * 100 #stored as 0.15, shown as 15
         self.fields["early_withdrawal_percent"].initial = self.instance.early_withdrawal_fee * 100
 
