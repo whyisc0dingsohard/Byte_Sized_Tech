@@ -179,12 +179,12 @@ class Consignment(models.Model):
         from catalogue.models import Product       # imported here to avoid a circular import
         with transaction.atomic(): #changes all or nothing (either all changes are applied, or none are)
             now = timezone.now()
-            Product.objects.get_or_create(
-                consignment=self,
-                defaults={
-                    "expires_at": now + timedelta(days=PricingSetting.get().listing_days),
-                },
-            )
+            expires_at = now + timedelta(days=PricingSetting.get().listing_days)
+            product, created = Product.objects.get_or_create(consignment=self, defaults={"expires_at": expires_at})
+            if not created: #a returned item passed its check again, so its listing starts again
+                product.listed_at = now
+                product.expires_at = expires_at
+                product.save(update_fields=["listed_at", "expires_at"])
             self.status = "listed"
             self.save(update_fields=["status"])
 
@@ -330,6 +330,23 @@ class Consignment(models.Model):
             self.product.listed_at = now #the days listed count starts again
             self.product.expires_at = now + timedelta(days=PricingSetting.get().listing_days)
             self.product.save(update_fields=["listed_at", "expires_at"])
+
+    def reinspect_after_return(self):
+        # the buyer returned this item as faulty, not as described or for another reason, so it goes back
+        # to the inspector before it can go on sale again
+        if self.status != "sold":
+            return
+        self.status = "received"
+        self.received_at = timezone.now()
+        self.save(update_fields=["status", "received_at"])
+
+    @property
+    def returned_for_check(self):
+        # the buyer's return request, while a returned item waits for the inspector, else None
+        if self.status != "received" or not hasattr(self, "product"):
+            return None
+        order = self.product.order
+        return getattr(order, "return_request", None) if order else None
 
     @property
     def relisted_after_return(self):

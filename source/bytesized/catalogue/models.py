@@ -291,12 +291,20 @@ class ReturnRequest(models.Model):
         # support staff paid the buyer back, only once the item is back with us
         if self.status != "collected":
             raise ValidationError("return has not been collected yet")
-        # the item is back with us and the buyer is paid, so the same listing goes on sale again. All or nothing.
+        # the item is back with us and the buyer is paid. All or nothing.
         with transaction.atomic():
             self.status = "paid"
             self.refunded_at = timezone.now()
             self.save(update_fields=["status", "refunded_at"])
-            self.order.product.consignment.relist_after_return()
+            self.put_back()
+
+    def put_back(self):
+        # a change of mind goes straight back on sale; anything else could be a fault, so the inspector checks it first
+        consignment = self.order.product.consignment
+        if self.reason == "changed_mind":
+            consignment.relist_after_return()
+        else:
+            consignment.reinspect_after_return()
 
 
 class WarrantyClaim(models.Model):

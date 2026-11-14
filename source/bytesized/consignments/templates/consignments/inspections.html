@@ -5,7 +5,7 @@
 {% block content %}
     <a class="back-link" href="{% url 'accounts:staff_home' %}">&larr; Staff home</a>
     <h1>Inspections</h1>
-    <p class="muted">Items we have received and not inspected yet, oldest handover first.</p>
+    <p class="muted">Items we have received and not inspected yet, and items buyers returned that need checking again, oldest first.</p>
 
     <div class="staff-card">
         {% if inspections %}
@@ -17,7 +17,12 @@
                     {% for consignment in inspections %}
                         <tr>
                                 <td class="muted">{{ consignment.pk }}</td>
-                                <td>{{ consignment.brand|upper }} {{ consignment.model_name }}</td>
+                                <td>
+                                    {{ consignment.brand|upper }} {{ consignment.model_name }}
+                                    {% with returned=consignment.returned_for_check %}
+                                        {% if returned %}<br><span class="status status--expired">Returned: {{ returned.get_reason_display }}</span>{% endif %}
+                                    {% endwith %}
+                                </td>
                                 <td>{{ consignment.seller.username }}</td>
                                 <td>{{ consignment.category }}</td>
                                 <td>{{ consignment.received_at|date:"j M Y"|default:"-" }}</td>

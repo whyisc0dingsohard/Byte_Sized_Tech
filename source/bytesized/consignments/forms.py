@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.core.validators import MinValueValidator
+from django.utils import timezone
 
 from .models import Consignment, Inspection, InspectionPhoto, PricingSetting
 
@@ -141,21 +142,24 @@ class InspectionForm(forms.ModelForm):
         if consignment.suggested_price is not None:
             self.fields["revised_price"].initial = consignment.suggested_price #auto fills initially, inspector will edit these if needed
 
-        # one field per spec of this category, filled with the seller's answer
+        # a returned item being checked again starts from its last inspection, a new item from the seller's answers
+        checked = self.instance if self.instance.pk else consignment
+
+        # one field per spec of this category, with what the seller said underneath
         for name, kind in consignment.category.category_spec.items():
             field = spec_field(name, kind)
             answer = consignment.specs_answers.get(name)
-            field.initial = answer
+            field.initial = checked.specs_answers.get(name)
             field.help_text = f"Seller said: {answer if answer not in (None, '') else '-'}"
             self.fields[f"spec_{name}"] = field
 
-        # one dropdown per condition question, filled with the seller's answer
+        # one dropdown per condition question, with what the seller said underneath
         for name, options in Consignment.CONDITION_QUESTIONS.items():
             answer = consignment.condition_answers.get(name)
             self.fields[f"cond_{name}"] = forms.ChoiceField(
                 label=readable(name),
                 choices=[(option, readable(option)) for option in options],
-                initial=answer,
+                initial=checked.condition_answers.get(name),
                 help_text=f"Seller said: {readable(answer) if answer else '-'}",
             )
 
@@ -210,6 +214,8 @@ class InspectionForm(forms.ModelForm):
         return revised_price
 
     def save(self):
+        if self.instance.pk: #checked again after a return
+            self.instance.inspected_at = timezone.now()
         inspection = super().save()
         for image in self.cleaned_data["other_photos"]: #optional, any number
             InspectionPhoto.objects.create(inspection=inspection, image=image)

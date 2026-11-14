@@ -151,7 +151,7 @@ RETURNS = {
     # wei_ming bought jason's demo-049 3 days ago and returned it: collected, refund not paid yet
     "demo-049": {"reason": "changed_mind", "details": "", "method": "dropoff",
                  "requested": 1, "scheduled": None, "collected": 2, "refunded": None},
-    # jason, delivered 20 days ago: dropped off at the store and refunded, so it is relisted
+    # jason, delivered 20 days ago: dropped off at the store and refunded, so it waits for the inspector to check it again
     "demo-042": {"reason": "not_as_described", "details": "", "method": "dropoff",
                  "requested": 2, "scheduled": None, "collected": 4, "refunded": 5},
     # jason, delivered 200 days ago: picked up from his address and refunded
@@ -289,8 +289,8 @@ class Command(BaseCommand):
                 collected_at=delivered + timedelta(days=collected) if collected else None,
                 refunded_at=delivered + timedelta(days=refunded) if refunded else None,
             )
-            if refunded:  # refunded, so we have the item back, so it goes on sale again
-                order.product.consignment.relist_after_return()
+            if refunded:  # refunded, so we have the item back: on sale again, or to the inspector first
+                ReturnRequest.objects.get(order=order).put_back()
             self.stdout.write(f"created return: {serial}")
 
     # ---- browsing (for recommendations) -------------------------------

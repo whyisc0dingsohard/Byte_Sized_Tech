@@ -266,7 +266,7 @@ def inspect(request, pk):
     )
 
     if request.method == "POST":
-        form = InspectionForm(consignment, request.POST, request.FILES)
+        form = InspectionForm(consignment, request.POST, request.FILES, instance=getattr(consignment, "inspection", None))
         if form.is_valid():
             with transaction.atomic():
                 inspection = form.save()
@@ -284,7 +284,7 @@ def inspect(request, pk):
             messages.success(request, "Inspection saved.")
             return redirect("consignments:inspections")
     else:
-        form = InspectionForm(consignment)
+        form = InspectionForm(consignment, instance=getattr(consignment, "inspection", None)) #a returned item keeps its inspection
 
     return render(request, "consignments/inspect.html", {"consignment": consignment, "form": form})
 
