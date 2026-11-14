@@ -356,7 +356,7 @@ ITEMS += [
      "inspection": {"grade": "B", "notes": "Small dent on the radiator.", "photos_from": "demo-034"},
      "order": delivered_to("jason", 30)},
     # sold by jason: delivered 9 days ago and the return window has closed, so the payout is ready
-    {"serial": "demo-048", "seller": "jason", "category": "Internal Storage",
+    {"serial": "demo-050", "seller": "jason", "category": "Internal Storage",
      "brand": "samsung", "model": "990 pro 1tb",
      "specs": {"capacity_gb": 1000, "drive_type": "SSD", "interface": "NVMe", "form_factor": "M.2 2280"},
      "cond": GOOD, "handover": "drop_off", "slot": "08:00-10:00", "status": "sold",

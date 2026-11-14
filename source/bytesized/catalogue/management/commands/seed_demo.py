@@ -178,7 +178,7 @@ WARRANTY_CLAIMS = {
 REVIEWS = {
     "demo-046": {"rating": 4, "rated": 2, "comment": "Light scuffs on the front, exactly as the listing said. Airflow is great."},
     "demo-045": {"rating": 5, "rated": 1, "comment": "Looks brand new and the SSD health matched the listing."},
-    "demo-048": {"rating": 5, "rated": 1, "comment": "Fast, clean and well packed. Just as described."},
+    "demo-050": {"rating": 5, "rated": 1, "comment": "Fast, clean and well packed. Just as described."},
 }
 
 # ------------------------------------------------------------------ command
