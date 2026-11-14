@@ -233,7 +233,10 @@ class QuoteForm(forms.ModelForm):
         if suggested_price is None:
             raise ValueError("A suggested price is required before creating a quote.")
 
-        self.fields["agreed_price"].initial = suggested_price
+        # the form copies agreed_price (still empty) from the item into self.initial, and that wins
+        # over the field's initial, so the starting price has to be set on self.initial instead
+        if self.instance.agreed_price is None:
+            self.initial["agreed_price"] = suggested_price
         self.fields["agreed_price"].widget.attrs.update(
             {"min": "0.01", "max": str(suggested_price), "step": "0.01"}
         )
