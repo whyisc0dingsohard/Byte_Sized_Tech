@@ -17,6 +17,27 @@ class MultipleImageField(forms.ImageField): #an image field that accepts several
         return [super(MultipleImageField, self).clean(file, initial) for file in files if file]
 
 
+def readable(value):
+    """'lightly_used' -> 'Lightly used', so stored answers read like the seller saw them."""
+    return str(value).replace("_", " ").capitalize()
+
+
+# spec names that readable() would get wrong, e.g. "Vram gb"
+SPEC_LABELS = {
+    "vram_gb": "VRAM (GB)",
+    "capacity_gb": "Capacity (GB)",
+    "speed_mhz": "Speed (MHz)",
+    "size_mm": "Size (mm)",
+    "screen_size_inch": "Screen size (inches)",
+    "refresh_rate_hz": "Refresh rate (Hz)",
+}
+
+
+def spec_label(name):
+    """The label shown for a spec, e.g. 'vram_gb' -> 'VRAM (GB)', 'memory_type' -> 'Memory type'."""
+    return SPEC_LABELS.get(name, readable(name))
+
+
 class SellForm(forms.ModelForm):
     class Meta:
         model = Consignment
@@ -40,7 +61,7 @@ class SellForm(forms.ModelForm):
         self.seller = seller
 
         for name, kind in category.category_spec.items():
-            label = name.replace("_", " ").capitalize()
+            label = spec_label(name)
             if kind == "int":
                 self.fields[f"spec_{name}"] = forms.IntegerField(label=label, min_value=0)
             elif kind == "str":
@@ -50,9 +71,8 @@ class SellForm(forms.ModelForm):
                 self.fields[f"spec_{name}"] = forms.ChoiceField(label=label, choices=choices)
 
         for name, options in Consignment.CONDITION_QUESTIONS.items():
-            choices = [("", "---------")] + [(o, o) for o in options]
-            self.fields[f"cond_{name}"] = forms.ChoiceField(
-                label=name.replace("_", " ").capitalize(), choices=choices)
+            choices = [("", "---------")] + [(o, readable(o)) for o in options] #shows "Lightly used", saves "lightly_used"
+            self.fields[f"cond_{name}"] = forms.ChoiceField(label=readable(name), choices=choices)
 
         profile = getattr(seller, "customer_profile", None)
         if profile: #autofills information for seller if filled in profile
@@ -61,7 +81,7 @@ class SellForm(forms.ModelForm):
 
     def clean(self): #not much required as most clean practice is in consignment model
         cleaned = super().clean() #put as standard practice
-        for field_name in ("brand", "model_name", "serial_number"): #sets lowercase as standardisation
+        for field_name in ("brand", "serial_number"): #lowercase so the same brand always matches (the ML models use it). Model name stays as typed
             if cleaned.get(field_name):
                 cleaned[field_name] = cleaned[field_name].lower()
 
@@ -79,14 +99,9 @@ class SellForm(forms.ModelForm):
             super()._post_clean()
 
 
-def readable(value):
-    """'lightly_used' -> 'Lightly used', so stored answers read like the seller saw them."""
-    return str(value).replace("_", " ").capitalize()
-
-
 def spec_field(name, kind):
     """One form field for a category spec: a number box, a text box or a dropdown (the same as SellForm)."""
-    label = name.replace("_", " ").capitalize()
+    label = spec_label(name)
     if kind == "int":
         return forms.IntegerField(label=label, min_value=0)
     if kind == "str":
@@ -170,10 +185,10 @@ class InspectionForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
 
-        for field_name in ("brand", "model_name", "serial_number"):
+        for field_name in ("brand", "serial_number"):
             value = cleaned.get(field_name)
             if value:
-                cleaned[field_name] = value.lower() #standardise lowercase
+                cleaned[field_name] = value.lower() #lowercase, the same as SellForm. Model name stays as typed
 
         self.instance.consignment = self.consignment
         for field_name in ("brand", "model_name", "serial_number"):
@@ -218,7 +233,10 @@ class QuoteForm(forms.ModelForm):
         if suggested_price is None:
             raise ValueError("A suggested price is required before creating a quote.")
 
-        self.fields["agreed_price"].initial = suggested_price
+        # the form copies agreed_price (still empty) from the item into self.initial, and that wins
+        # over the field's initial, so the starting price has to be set on self.initial instead
+        if self.instance.agreed_price is None:
+            self.initial["agreed_price"] = suggested_price
         self.fields["agreed_price"].widget.attrs.update(
             {"min": "0.01", "max": str(suggested_price), "step": "0.01"}
         )
@@ -299,8 +317,8 @@ class ProductDetailsForm(forms.Form):
     def save(self):
         consignment = self.consignment
         inspection = consignment.inspection
-        brand = self.cleaned_data["brand"].lower() #lowercase, the same as SellForm saves them
-        model_name = self.cleaned_data["model_name"].lower()
+        brand = self.cleaned_data["brand"].lower() #lowercase, the same as SellForm saves it
+        model_name = self.cleaned_data["model_name"] #as typed
         specs = {name: self.cleaned_data[f"spec_{name}"] for name in consignment.category.category_spec}
         for item in (consignment, inspection): #the product page reads the consignment, staff pages the inspection
             item.brand = brand

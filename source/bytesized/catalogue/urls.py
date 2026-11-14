@@ -16,6 +16,7 @@ urlpatterns = [
     path("history/", views.buy_history, name="history"),
     path("history/<int:pk>/return/", views.return_request, name="return_request"),
     path("history/<int:pk>/warranty/", views.warranty_claim, name="warranty_claim"),
+    path("history/<int:pk>/rate/", views.rate_order, name="rate_order"),
     path("history/sell/", views.sell_history, name="sell_history"),
     path("cart/add/<int:pk>/", views.add_to_cart, name="add_to_cart"),
     path("cart/remove/<int:pk>/", views.remove_from_cart, name="remove_from_cart"),

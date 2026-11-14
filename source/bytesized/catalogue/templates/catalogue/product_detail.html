@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ consignment.brand|upper }} {{ consignment.model_name|title }}{% endblock %}
+{% block title %}{{ consignment.brand|upper }} {{ consignment.model_name }}{% endblock %}
 
 {% block content %}
     <a class="back-link" href="{{ back_url }}">&larr; Back</a>
@@ -24,7 +24,7 @@
         </div>
 
         <div class="product-info">
-            <h1>{{ consignment.brand|upper }} {{ consignment.model_name|title }}</h1>
+            <h1>{{ consignment.brand|upper }} {{ consignment.model_name }}</h1>
             <p>{{ consignment.category }}</p>
             <p class="product-price">Listed price: ${{ product.price|floatformat:2 }}</p>
             {% if consignment.suggested_price %}

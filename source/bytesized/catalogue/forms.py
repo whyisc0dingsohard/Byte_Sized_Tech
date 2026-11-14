@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from django.core.files.images import get_image_dimensions
 
-from .models import Banner, ReturnRequest, WarrantyClaim
+from .models import Banner, ReturnRequest, Review, WarrantyClaim
 
 SLOT_STARTS = [10, 12, 14, 16]  # 2-hour slots: 10am-12pm, 12pm-2pm, 2pm-4pm, 4pm-6pm, simulating work hours
 MAX_DAYS_AHEAD = 30  # the latest delivery date allowed, counted from today (about 1 month)
@@ -65,6 +65,18 @@ class WarrantyClaimForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["fault"].choices = WarrantyClaim.FAULT_CHOICES #without the blank "---------" option
+
+
+class ReviewForm(forms.ModelForm):
+    class Meta:
+        model = Review
+        fields = ["rating", "comment"]
+        labels = {"rating": "Did the item match its description?", "comment": "Comment (optional)"}
+        widgets = {"rating": forms.RadioSelect, "comment": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["rating"].choices = Review.RATING_CHOICES #without the blank "---------" option
 
 
 class CheckoutForm(forms.Form):
