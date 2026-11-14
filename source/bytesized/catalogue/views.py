@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from accounts.decorators import manager_required, role_required
 from .forms import BannerForm, CheckoutForm, ClaimOutcomeForm, ReturnRequestForm, ReviewForm, WarrantyClaimForm
+from consignments.forms import spec_label
 from consignments.models import Consignment, PricingSetting
 
 from ml.recommender import recommend_for, similar_to
@@ -167,10 +168,7 @@ def product_detail(request, pk):
     consignment = product.consignment
     # ?src=rec is on links in the "Recommended for you" row
     BrowsingEvent.log(request.user, product, "rec_click" if request.GET.get("src") == "rec" else "view")
-    specs = [
-        (name.replace("_", " ").capitalize(), value)
-        for name, value in consignment.specs_answers.items()
-    ]
+    specs = [(spec_label(name), value) for name, value in consignment.specs_answers.items()] #e.g. ("VRAM (GB)", 8)
     available = product.is_available
     setting = PricingSetting.get()
 

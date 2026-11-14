@@ -11,7 +11,7 @@ from accounts.models import CustomerProfile
 from catalogue.models import Category
 from ml.predictor import predict_price
 
-from .forms import InspectionForm, PhotoUpdateForm, PricingSettingForm, ProductDetailsForm, QuoteForm, RelistForm, SellForm
+from .forms import InspectionForm, PhotoUpdateForm, PricingSettingForm, ProductDetailsForm, QuoteForm, RelistForm, SellForm, readable, spec_label
 from .models import Consignment, PricingSetting
 
 @login_required
@@ -64,12 +64,14 @@ def payout_text(user):
     return f"{profile.get_payout_method_display()} to {profile.payout_number}"
 
 
+def readable_specs(answers):
+    # spec values are shown as stored, e.g. ("VRAM (GB)", 8), ("Memory type", "GDDR6")
+    return [(spec_label(name), value) for name, value in answers.items()]
+
+
 def readable_answers(answers):
-    # convert snake_case to capitalized words for display
-    return [
-        (name.replace("_", " ").capitalize(), str(value).replace("_", " ").capitalize())
-        for name, value in answers.items()
-    ]
+    # condition answers are stored as codes, e.g. ("Cosmetic condition", "Lightly used")
+    return [(readable(name), readable(value)) for name, value in answers.items()]
 
 
 @login_required
@@ -106,7 +108,7 @@ def quote(request, pk):
             "listing_days": setting.listing_days,
             "penalty_percent": setting.early_withdrawal_fee * 100,
             "payout_text": payout_text(request.user),
-            "specs": readable_answers(consignment.specs_answers),
+            "specs": readable_specs(consignment.specs_answers),
             "conditions": readable_answers(consignment.condition_answers),
             "form": form if consignment.status == "quoted" else None,
             "seller_payout": (
