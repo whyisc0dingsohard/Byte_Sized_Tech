@@ -86,12 +86,13 @@ CARTS = {
     "jason": ["demo-001", "demo-004"],
 }
 
-DEMO_PASSWORD = "qwertyuiop1!"   # jason and janson
+DEMO_PASSWORD = "qwertyuiop1!"   # janson
+JASON_PASSWORD = "password"      # jason: simple on purpose, for easy demo access
 FAKE_PASSWORD = "demopass123"    # the made-up customers
 
 CUSTOMERS = [
     {
-        "username": "jason", "email": "jason@example.com", "password": DEMO_PASSWORD,
+        "username": "jason", "email": "jason@example.com", "password": JASON_PASSWORD,
         "first_name": "Jason", "last_name": "",
         "profile": {
             "phone_number": "81234567", "sms_reminders": True,

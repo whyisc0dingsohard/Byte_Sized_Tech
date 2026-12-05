@@ -6,14 +6,7 @@ Group number: PP37
 Group members
 -------------
 1. Janson Chia
-   Student number: [A0322510Y]
-   Email:          [e1525417@u.nus.edu]
-   Contact number: []
-
 2. Jason Seah Chee Yang   [GROUP LEADER]
-   Student number: []
-   Email:          []
-   Contact number: []
 
 Demo video (YouTube)
 --------------------
@@ -47,7 +40,7 @@ To start again with fresh demo data:
 Logins (created by seed_demo)
 -----------------------------
 Customers (log in at /login/):
-    jason / qwertyuiop1!        janson / qwertyuiop1!
+    jason / password            janson / qwertyuiop1!
     aisha / demopass123         wei_ming / demopass123        priya / demopass123
 
 Staff (log in at /staff/login/, or the "Staff login" link in the footer).
